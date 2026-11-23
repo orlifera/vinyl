@@ -1,0 +1,194 @@
+import AppKit
+import Combine
+
+/// One borderless window per screen at desktop level, under the icons and every app.
+final class DesktopWindowController {
+    private var windows: [NSWindow] = []
+    private var views: [SceneView] = []
+    private var cancellables = Set<AnyCancellable>()
+    private var windowObservers: [NSObjectProtocol] = []
+    private let settings: Settings
+    private let nowPlaying: NowPlayingService
+    private var artwork: CGImage?
+    private var history: [CGImage] = []
+    private var historyTop: ObjectIdentifier?
+    private var isPlaying = false
+    private var lowPowerPause = false
+
+    // System-wide reasons nothing is visible.
+    private var screensAsleep = false
+    private var screenLocked = false
+    private var sessionInactive = false
+    private var systemPaused: Bool { screensAsleep || screenLocked || sessionInactive }
+
+    init(settings: Settings, nowPlaying: NowPlayingService) {
+        self.settings = settings
+        self.nowPlaying = nowPlaying
+
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.rebuild() }
+            .store(in: &cancellables)
+
+        settings.$scene
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] id in self?.views.forEach { $0.load(scene: id) } }
+            .store(in: &cancellables)
+
+        // Window opacity changes with these, so rebuild the windows.
+        settings.$hideBackground.removeDuplicates().dropFirst().map { _ in () }
+            .merge(with: settings.$displayMode.removeDuplicates().dropFirst().map { _ in () })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.rebuild() }
+            .store(in: &cancellables)
+
+        // Photo plates or scene.json changed (calibration window).
+        NotificationCenter.default.publisher(for: SceneAssets.changed)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.views.forEach { $0.load(scene: self.settings.scene) }
+            }
+            .store(in: &cancellables)
+
+        nowPlaying.$state
+            .map(\.isPlaying)
+            .removeDuplicates()
+            .sink { [weak self] on in
+                self?.isPlaying = on
+                self?.views.forEach { $0.setSpinning(on) }
+            }
+            .store(in: &cancellables)
+
+        nowPlaying.$state
+            .removeDuplicates { $0.artworkID == $1.artworkID }
+            .sink { [weak self] state in
+                guard let self else { return }
+                self.artwork = state.artwork?
+                    .cgImage(forProposedRect: nil, context: nil, hints: nil)
+                self.views.forEach { $0.setArtwork(self.artwork) }
+            }
+            .store(in: &cancellables)
+
+        nowPlaying.$history
+            .sink { [weak self] images in
+                guard let self else { return }
+                let top = images.first.map(ObjectIdentifier.init)
+                let pushed = top != nil && top != self.historyTop
+                self.historyTop = top
+                self.history = images.compactMap { $0.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+                self.views.forEach { $0.setHistory(self.history, pushed: pushed) }
+            }
+            .store(in: &cancellables)
+
+        settings.$isLowPowerMode.combineLatest(settings.$pauseInLowPower)
+            .map { $0 && $1 }
+            .removeDuplicates()
+            .sink { [weak self] pause in
+                self?.lowPowerPause = pause
+                self?.views.forEach { $0.setLowPowerPause(pause) }
+            }
+            .store(in: &cancellables)
+
+        observeSystem()
+        rebuild()
+    }
+
+    // MARK: Sleep / lock / occlusion
+
+    private func observeSystem() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let on: [(NSNotification.Name, (DesktopWindowController) -> Void)] = [
+            (NSWorkspace.screensDidSleepNotification, { $0.screensAsleep = true }),
+            (NSWorkspace.screensDidWakeNotification, { $0.screensAsleep = false }),
+            (NSWorkspace.willSleepNotification, { $0.screensAsleep = true }),
+            (NSWorkspace.didWakeNotification, { $0.screensAsleep = false }),
+            (NSWorkspace.sessionDidResignActiveNotification, { $0.sessionInactive = true }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, { $0.sessionInactive = false }),
+        ]
+        for (name, apply) in on {
+            ws.publisher(for: name)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in
+                    guard let self else { return }
+                    apply(self)
+                    SpinController.trace("system: \(name.rawValue)")
+                    self.updateSuspension()
+                }
+                .store(in: &cancellables)
+        }
+        let dnc = DistributedNotificationCenter.default()
+        for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+            dnc.publisher(for: Notification.Name(name))
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in
+                    self?.screenLocked = locked
+                    SpinController.trace("system: \(name)")
+                    self?.updateSuspension()
+                }
+                .store(in: &cancellables)
+        }
+    }
+
+    private func updateSuspension() {
+        for (window, view) in zip(windows, views) {
+            let visible = window.occlusionState.contains(.visible)
+            view.setSuspended(systemPaused || !visible)
+        }
+    }
+
+    // MARK: Windows
+
+    private var targetScreens: [NSScreen] {
+        let all = NSScreen.screens
+        // screens[0] is the one with the menu bar.
+        return settings.displayMode == .main ? Array(all.prefix(1)) : all
+    }
+
+    func rebuild() {
+        windowObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        windowObservers = []
+        views.forEach { $0.teardown() }
+        windows.forEach { $0.orderOut(nil); $0.close() }
+        windows = []
+        views = []
+
+        let hide = settings.hideBackground
+        for screen in targetScreens {
+            let window = NSWindow(contentRect: screen.frame, styleMask: .borderless,
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
+            window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+            window.ignoresMouseEvents = true
+            window.hasShadow = false
+            window.isOpaque = !hide
+            window.backgroundColor = hide ? .clear : .black
+            window.setFrame(screen.frame, display: false)
+
+            let view = SceneView(frame: CGRect(origin: .zero, size: screen.frame.size))
+            view.autoresizingMask = [.width, .height]
+            window.contentView = view
+            view.setHideBackground(hide)
+            view.setSpinning(isPlaying)
+            view.setArtwork(artwork, animated: false)
+            view.setHistory(history, animated: false)
+            view.setLowPowerPause(lowPowerPause)
+            view.load(scene: settings.scene)
+
+            window.orderFront(nil)
+            windows.append(window)
+            views.append(view)
+
+            windowObservers.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                SpinController.trace("occlusion: \(window.occlusionState.contains(.visible) ? "visible" : "hidden")")
+                self?.updateSuspension()
+            })
+        }
+        updateSuspension()
+    }
+}

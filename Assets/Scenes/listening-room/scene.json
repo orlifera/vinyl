@@ -1,0 +1,24 @@
+{
+  "sleeve": {
+    "corners": [[0.1172, 0.3657], [0.324, 0.3481], [0.3302, 0.6741], [0.1271, 0.6926]],
+    "shadow": true,
+    "gloss": 0.0,
+    "falloff": 0.18
+  },
+  "record": {
+    "center": [0.4693, 0.5787],
+    "radiusX": 0.0938,
+    "radiusY": 0.069,
+    "tiltDeg": 0,
+    "labelRatio": 0.31
+  },
+  "pausesInLowPower": true,
+  "tint": {
+    "color": "#FFF4E4",
+    "amount": 0.4
+  },
+  "focalPoint": [0.5, 0.55],
+  "aspect": 1.7777778,
+  "vignette": 0.18,
+  "grain": 0.5
+}
