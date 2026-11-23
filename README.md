@@ -139,6 +139,11 @@ request:
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
+The repo is private, so friends download from the landing page instead:
+<https://vinyl-for-friends.netlify.app> (source in `site/`). To publish a newer build there, run
+`scripts/deploy-site.sh` (or `scripts/deploy-site.sh v1.0.0` for a tag). It needs `gh` and the
+Netlify CLI signed in to the personal account.
+
 ## Credits
 
 - Wood and plaster textures: [Poly Haven](https://polyhaven.com), CC0. See
