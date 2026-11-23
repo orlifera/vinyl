@@ -128,7 +128,7 @@ Set these environment variables when launching `Vinyl.app/Contents/MacOS/Vinyl` 
 
 ## Releases
 
-GitHub Actions (`.github/workflows/build.yml`) builds on `macos-14` for every push and pull
+GitHub Actions (`.github/workflows/build.yml`) builds on `macos-15` for every push and pull
 request:
 
 - **Every build:** the zipped app is uploaded as a workflow artifact.
