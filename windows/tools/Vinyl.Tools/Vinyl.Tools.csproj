@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cross-platform helper: dump plates/frames and diff them against the Mac app's dumps. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vinyl.Core\Vinyl.Core.csproj" />
+    <Content Include="..\..\..\Assets\Scenes\**\*" LinkBase="Assets\Scenes" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\Assets\Textures\**\*" LinkBase="Assets\Textures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
