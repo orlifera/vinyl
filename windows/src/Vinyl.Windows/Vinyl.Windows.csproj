@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Vinyl for Windows: WPF shell (desktop windows, tray flyout, calibration, media sessions).
+       Code-only WPF (no XAML), so it also compiles on macOS/Linux with EnableWindowsTargeting. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Vinyl.Windows</RootNamespace>
+    <AssemblyName>Vinyl</AssemblyName>
+    <StartupObject>Vinyl.Windows.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Vinyl.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>Vinyl</Product>
+    <Description>A turntable on your desktop for whatever Spotify or Apple Music is playing.</Description>
+    <Copyright>Personal project, not affiliated with Spotify or Apple.</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vinyl.Core\Vinyl.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Vinyl.ico" LogicalName="Vinyl.ico" />
+    <!-- Scenes and textures are shared with the Mac app (repo-root Assets/). Kept as loose files next
+         to Vinyl.exe so they can be inspected and replaced, like the Mac app's Resources. -->
+    <Content Include="..\..\..\Assets\Scenes\**\*" LinkBase="Assets\Scenes" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="..\..\..\Assets\Textures\**\*" LinkBase="Assets\Textures" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+</Project>

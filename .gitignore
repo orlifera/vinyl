@@ -4,3 +4,8 @@ build/
 *.xcodeproj/xcuserdata/
 .DS_Store
 site/dist/
+
+# Windows (.NET)
+windows/**/bin/
+windows/**/obj/
+*.user

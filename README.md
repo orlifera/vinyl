@@ -15,6 +15,9 @@ label. The record spins while music plays and eases to a stop when you pause.
 
 Requires macOS 14 Sonoma or later. Universal binary (Apple Silicon + Intel).
 
+**Windows:** a port with the same scenes, menu and options lives in [`windows/`](windows/). See
+[Windows](#windows) below.
+
 ## Install
 
 ### Download
@@ -126,12 +129,70 @@ Set these environment variables when launching `Vinyl.app/Contents/MacOS/Vinyl` 
 | `VINYL_CALIBRATE=1` | Opens the scene geometry window at launch |
 | `VINYL_PREVIEW_MENU=1` | Shows the menu panel in a normal window |
 
+## Windows
+
+A port of the Mac app for Windows 10 (2004+) and 11, x64 and Arm64. Same scenes, the same
+scene.json files and textures (`Assets/` is shared), the same menu, and the same calibration window.
+
+### Install
+
+1. Get `Vinyl-win-x64.zip` (or `-arm64`) from [Releases](../../releases), unzip it anywhere you
+   like (for example `%LOCALAPPDATA%\Programs\Vinyl`) and run `Vinyl.exe`.
+2. The build isn't signed, so SmartScreen may warn: **More info → Run anyway**.
+3. Click the record icon in the notification area (you may have to drag it out of the `^`
+   overflow). **Launch at login** is in the menu.
+
+### Build it yourself
+
+Needs the .NET 10 SDK. The app is code-only WPF, so it also cross-builds from macOS or Linux.
+
+```powershell
+scripts/build-windows.ps1                     # → build/windows/Vinyl-win-x64.zip (self-contained)
+scripts/build-windows.ps1 -Runtime win-arm64
+scripts/build-windows.ps1 -Install            # also copies to %LOCALAPPDATA%\Programs\Vinyl and runs it
+```
+
+```sh
+scripts/build-windows.sh                       # the same from macOS/Linux
+dotnet test windows/tests/Vinyl.Core.Tests     # scene model, plates, spin, now-playing merge
+```
+
+### How it differs from the Mac app
+
+| Mac | Windows |
+|---|---|
+| Spotify / Music via notifications + AppleScript; asks for Automation access | The system media sessions (what the volume flyout shows), filtered to Spotify and Apple Music. No permission prompt, so there's no "Allow access to …" row |
+| Spotify artwork URL (~2000 px) | The session thumbnail, upgraded to 1000 px from the iTunes Search API when it's the same album, as the Mac app does for Music |
+| Window at desktop level | A window per monitor parented to Explorer's WorkerW (under the icons). Handles the Windows 11 24H2 layout. If no WorkerW is found it falls back to a bottom-most window |
+| Hide background: a transparent window | Draws your own wallpaper (per monitor, same fit) behind the turntable |
+| Low Power Mode | Energy Saver (battery saver) |
+| Core Animation: homography, multiply blends, endless rotation | Skia bakes the sleeve warp, tint and lighting into static layers. Only the spin is live (a WPF animation). Over the spinning record the lighting blend becomes a grey shade, which is exact for grey light |
+| Occlusion notifications | Approximation: a maximised or full-screen window on that monitor pauses spinning |
+| Login Items (`SMAppService`) | `HKCU\…\Run`. If you turn it off in Settings → Apps → Startup, the menu says so |
+
+Files live in `%APPDATA%\Vinyl\` (settings, `Scenes\<scene>\` for your photo plates) and
+`%LOCALAPPDATA%\Vinyl\` (artwork cache, `vinyl.log`). The debug switches above work the same way.
+`VINYL_TRACE_SPIN` writes to `vinyl.log`.
+
+### Layout
+
+```
+windows/
+  src/Vinyl.Core/       platform-neutral: scene.json model, drawn plates (SkiaSharp), layer baking,
+                        spin state machine, now-playing merge + artwork cache. Runs on macOS too.
+  src/Vinyl.Windows/    WPF shell: desktop windows, tray panel, calibration, media sessions, settings
+  tests/                xunit tests for Vinyl.Core (noise/RNG checked against the Swift code)
+  tools/Vinyl.Tools/    dump plates/frames, diff against the Mac app's VINYL_DUMP_PLATES output
+```
+
 ## Releases
 
-GitHub Actions (`.github/workflows/build.yml`) builds on `macos-15` for every push and pull
-request:
+GitHub Actions (`.github/workflows/build.yml`) builds the Mac app on `macos-15` and the Windows
+app on `windows-latest` (tests, then x64 + Arm64) for every push and pull request. A third job
+publishes releases once both have built:
 
-- **Every build:** the zipped app is uploaded as a workflow artifact.
+- **Every build:** the zipped apps (and the Windows plate dumps) are uploaded as workflow
+  artifacts.
 - **Pushes to `main`:** the rolling `latest` pre-release is refreshed.
 - **Tags like `v1.0.0`:** a versioned release is published.
 
