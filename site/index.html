@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vinyl</title>
-<meta name="description" content="Vinyl puts a turntable on your Mac desktop. Whatever's playing in Spotify or Apple Music lands on the sleeve, and the record spins while the music plays.">
+<meta name="description" content="Vinyl puts a turntable on your Mac or Windows desktop. Whatever's playing in Spotify or Apple Music lands on the sleeve, and the record spins while the music plays.">
 <meta name="robots" content="noindex">
-<meta property="og:title" content="Vinyl: a turntable on your Mac desktop">
+<meta property="og:title" content="Vinyl: a turntable on your desktop">
 <meta property="og:description" content="Whatever's playing in Spotify or Apple Music lands on the sleeve, and the record spins while the music plays.">
 <meta property="og:image" content="scene-after-hours.jpg">
 <link rel="icon" href="icon.png">
@@ -60,6 +60,8 @@
   }
   .cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px rgba(232, 162, 91, .38); }
   .cta:focus-visible, .tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .cta.alt { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(246, 233, 218, .28); }
+  .cta.alt:hover { box-shadow: inset 0 0 0 1px rgba(246, 233, 218, .5); }
   .ghost { color: var(--ink-soft); text-decoration: none; font-weight: 500; padding: 15px 8px; }
   .ghost:hover { color: var(--ink); }
   .meta { margin-top: 14px; font-size: 13px; color: var(--ink-mute); }
@@ -236,6 +238,9 @@
     padding: 1px 6px; border-radius: 6px; color: var(--ink); word-break: break-all;
   }
   .verify { margin-top: 28px; font-size: 14px; color: var(--ink-mute); }
+  .os-tabs { display: inline-flex; margin-bottom: 28px; }
+  .dl { display: flex; gap: 10px; flex-wrap: wrap; }
+  [data-os-panel][hidden] { display: none; }
 
   footer { padding: 36px 0 48px; color: var(--ink-mute); font-size: 14px; border-top: 1px solid var(--line); }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -279,17 +284,20 @@
 
 <header class="hero">
   <div class="wrap">
-    <div class="kicker">For your Mac desktop</div>
+    <div class="kicker">For your Mac or PC desktop</div>
     <h1>Put a record player<br>on your <em>desktop</em>.</h1>
     <p class="lead">Vinyl turns your wallpaper into a little listening room. Whatever’s playing in Spotify or Apple Music lands on the sleeve, and the record spins along with it.</p>
     <div class="actions">
-      <a class="cta" href="Vinyl.zip" download>
+      <a class="cta" data-os="mac" href="Vinyl.zip" download>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
         Download for Mac
       </a>
-      <a class="ghost" href="#how">See how it works ↓</a>
+      <a class="cta alt" data-os="win" href="Vinyl-win-x64.zip" download>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+        Download for Windows
+      </a>
     </div>
-    <div class="meta">Free · macOS 14 or later · Apple Silicon and Intel · SIZE_MB MB</div>
+    <div class="meta">Free · macOS 14 or later, or Windows 10/11 · <a href="#install">Install help</a></div>
 
     <div class="screen">
       <div class="menubar" aria-hidden="true">
@@ -374,13 +382,13 @@
   <div class="wrap split">
     <div class="menu-shot reveal"><img src="menu.png" width="600" height="896" alt="Vinyl's menu bar panel: now playing, scene picker, Hide background, Pause spinning in Low Power Mode, display options, Launch at login and Edit scene geometry."></div>
     <div>
-      <div class="kicker reveal">Lives in your menu bar</div>
+      <div class="kicker reveal">Lives in your menu bar or taskbar</div>
       <h2 class="reveal">Out of the way, <em>one click</em> away.</h2>
       <ul class="list">
-        <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span><b>No Dock icon.</b> Just a small record in the menu bar showing what’s playing.</span></li>
+        <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span><b>No Dock or taskbar button.</b> Just a small record in the menu bar (or the Windows notification area) showing what’s playing.</span></li>
         <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span><b>Every screen or just one.</b> Show it on all your displays or only the main one.</span></li>
         <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16l4-4 3 3 5-6 4 5"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg><span><b>Keep your wallpaper.</b> Hide the room and show just the turntable and sleeve over your own background.</span></li>
-        <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v6l4 2"/><circle cx="12" cy="13" r="8"/></svg><span><b>Starts with your Mac.</b> Turn on Launch at login and forget about it.</span></li>
+        <li class="reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v6l4 2"/><circle cx="12" cy="13" r="8"/></svg><span><b>Starts with your computer.</b> Turn on Launch at login and forget about it.</span></li>
       </ul>
     </div>
   </div>
@@ -394,12 +402,12 @@
       <div class="cell reveal">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
         <h3>Barely uses any power</h3>
-        <p>Once the record is up to speed, the Mac does the spinning for it. Vinyl itself sits at about 0% CPU.</p>
+        <p>Once the record is up to speed, your computer’s graphics do the spinning. Vinyl itself barely touches the CPU.</p>
       </div>
       <div class="cell reveal">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>
         <h3>Rests when you do</h3>
-        <p>It stops when your screen sleeps or locks, when a window covers the desktop, and in Low Power Mode.</p>
+        <p>It stops when your screen sleeps or locks, when a window covers the desktop, and in Low Power Mode or Energy Saver.</p>
       </div>
       <div class="cell reveal">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -430,23 +438,45 @@
     <div>
       <div class="kicker reveal">Get it</div>
       <h2 class="reveal">Ready in <em>a minute</em>.</h2>
-      <p class="lead reveal" style="margin:18px 0 32px">Free, for friends. Works on any Mac running macOS 14 Sonoma or later.</p>
-      <div class="reveal">
+      <p class="lead reveal" style="margin:18px 0 32px">Free, for friends. Works on any Mac running macOS 14 Sonoma or later, and on Windows 10 or 11.</p>
+      <div class="reveal" data-os-panel="mac">
         <a class="cta" href="Vinyl.zip" download>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-          Download Vinyl
+          Download for Mac
         </a>
-        <div class="meta">Vinyl.zip · SIZE_MB MB</div>
+        <div class="meta">Vinyl.zip · SIZE_MB MB · Apple Silicon and Intel</div>
+      </div>
+      <div class="reveal" data-os-panel="win" hidden>
+        <a class="cta" href="Vinyl-win-x64.zip" download>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          Download for Windows
+        </a>
+        <div class="meta">Vinyl-win-x64.zip · WIN_SIZE_MB MB · On a Surface or other Arm PC, get the <a href="Vinyl-win-arm64.zip" download>Arm64 version</a> (ARM_SIZE_MB MB) · New: tell me if anything looks off</div>
       </div>
     </div>
     <div>
-      <ol class="how">
-        <li class="reveal"><span>Unzip the download and drag <b>Vinyl.app</b> into <b>Applications</b>.</span></li>
-        <li class="reveal"><span>The first time, <b>right-click Vinyl → Open</b>, then click <b>Open</b>. It’s a friends-only build, so Apple hasn’t reviewed it.</span></li>
-        <li class="reveal"><span>No Open button on macOS 15 or later? Try opening it once, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</span></li>
-        <li class="reveal"><span>When your Mac asks whether Vinyl can control Spotify or Music, click <b>Allow</b>. Then press play.</span></li>
-      </ol>
-      <p class="verify reveal">Want to check your download wasn’t altered? Run <code>shasum -a 256 ~/Downloads/Vinyl.zip</code> in Terminal. It should print <code>SHA_PLACEHOLDER</code>.</p>
+      <div class="tabs os-tabs reveal" role="tablist" aria-label="Your computer">
+        <button class="tab" role="tab" aria-selected="true" data-os-tab="mac">Mac</button>
+        <button class="tab" role="tab" aria-selected="false" data-os-tab="win">Windows</button>
+      </div>
+      <div data-os-panel="mac">
+        <ol class="how">
+          <li class="reveal"><span>Unzip the download and drag <b>Vinyl.app</b> into <b>Applications</b>.</span></li>
+          <li class="reveal"><span>The first time, <b>right-click Vinyl → Open</b>, then click <b>Open</b>. It’s a friends-only build, so Apple hasn’t reviewed it.</span></li>
+          <li class="reveal"><span>No Open button on macOS 15 or later? Try opening it once, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</span></li>
+          <li class="reveal"><span>When your Mac asks whether Vinyl can control Spotify or Music, click <b>Allow</b>. Then press play.</span></li>
+        </ol>
+        <p class="verify reveal">Want to check your download wasn’t altered? Run <code>shasum -a 256 ~/Downloads/Vinyl.zip</code> in Terminal. It should print <code>SHA_PLACEHOLDER</code>.</p>
+      </div>
+      <div data-os-panel="win" hidden>
+        <ol class="how">
+          <li class="reveal in"><span>Right-click the download, choose <b>Extract All…</b>, and put the <b>Vinyl</b> folder somewhere it can stay, like your Documents.</span></li>
+          <li class="reveal in"><span>Open the folder and double-click <b>Vinyl.exe</b>. If Windows says it protected your PC, click <b>More info → Run anyway</b>. It’s a friends-only build, so it isn’t signed.</span></li>
+          <li class="reveal in"><span>Click the little record in the taskbar’s corner (it may be hiding under the <b>^</b> arrow). Turn on <b>Launch at login</b> there.</span></li>
+          <li class="reveal in"><span>Press play in <b>Spotify</b> or <b>Apple Music</b>. There’s nothing to allow.</span></li>
+        </ol>
+        <p class="verify reveal in">Want to check your download wasn’t altered? Run <code>Get-FileHash $HOME\Downloads\Vinyl-win-x64.zip</code> in PowerShell. It should print <code>WIN_SHA_PLACEHOLDER</code>.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -497,6 +527,27 @@
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
+  })();
+
+  // Mac / Windows: lead with the visitor's platform; the install steps follow the switcher.
+  (function () {
+    var isWin = /Windows/i.test(navigator.userAgent) || /Win/i.test(navigator.platform || '');
+    var tabs = document.querySelectorAll('[data-os-tab]');
+    function choose(os) {
+      tabs.forEach(function (t) { t.setAttribute('aria-selected', t.dataset.osTab === os ? 'true' : 'false'); });
+      document.querySelectorAll('[data-os-panel]').forEach(function (p) {
+        p.hidden = p.dataset.osPanel !== os;
+        if (!p.hidden && p.classList.contains('reveal')) p.classList.add('in');
+        if (!p.hidden) p.querySelectorAll('.reveal').forEach(function (e) { e.classList.add('in'); });
+      });
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { choose(t.dataset.osTab); }); });
+    if (isWin) {
+      var mac = document.querySelector('.hero [data-os="mac"]'), win = document.querySelector('.hero [data-os="win"]');
+      mac.classList.add('alt'); win.classList.remove('alt');
+      win.parentNode.insertBefore(win, mac);
+      choose('win');
+    }
   })();
 
   // Reveal on scroll
