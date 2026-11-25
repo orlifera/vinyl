@@ -115,6 +115,8 @@ internal sealed class MenuPanel : Window
         theme = Theme.Current;
         var root = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
         card = new NowPlayingCard(nowPlaying, theme) { Margin = new Thickness(14, 8, 14, 10) };
+        // `rows` is reused across rebuilds; detach it from the previous root first.
+        (rows.Parent as Panel)?.Children.Remove(rows);
         root.Children.Add(card);
         root.Children.Add(rows);
         BuildRows();
