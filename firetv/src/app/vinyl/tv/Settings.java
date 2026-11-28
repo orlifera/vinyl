@@ -23,6 +23,14 @@ final class Settings {
 
     void toggle(String key) { prefs.edit().putBoolean(key, !get(key)).apply(); }
 
+    /** Turntable size: camera zoom toward the turntable. */
+    static final String[] SIZE_NAMES = {"Normal", "Large", "Close-up"};
+    static final float[] SIZE_ZOOM = {1f, 1.3f, 1.6f};
+
+    int size() { return Math.max(0, Math.min(2, prefs.getInt("size", 1))); }
+
+    void setSize(int i) { prefs.edit().putInt("size", (i + 3) % 3).apply(); }
+
     /** Colour theme (green by default). */
     Theme theme() { return Theme.named(prefs.getString("theme", "green")); }
 

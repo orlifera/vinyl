@@ -27,7 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Build step for the Fire TV app: write the scenes' static art, then quit.
         if let dir = ProcessInfo.processInfo.environment["VINYL_EXPORT_TV"] {
             SceneTheme.current = SceneTheme(rawValue: ProcessInfo.processInfo.environment["VINYL_THEME"] ?? "") ?? .warm
-            PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir))
+            SceneStyle.detailed = ProcessInfo.processInfo.environment["VINYL_DETAILED"] == "1"
+            let scale = Double(ProcessInfo.processInfo.environment["VINYL_EXPORT_SCALE"] ?? "") ?? 1
+            PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir), pixelsPerPoint: CGFloat(scale))
             exit(0)
         }
         NowPlayingService.shared.start()

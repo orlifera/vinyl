@@ -43,6 +43,8 @@ final class SceneView extends View {
     // Baked layers (plate resolution) and screen overlay (view resolution).
     private Bitmap under, mid, label, sheen, overlay;
     private RectF midRect = new RectF();          // where `mid` sits on the plate
+    /** Camera zoom toward the turntable (1 = whole room), and the resolution layers are baked at. */
+    private float zoom = 1, bakeScale = 1;
     private RectF prevMidRect;
     private Bitmap prevUnder, prevMid, prevLabel;  // crossfade from
     private long fadeStart = -1;
@@ -86,6 +88,20 @@ final class SceneView extends View {
         rebake(true);
     }
 
+    /** 1 = the whole room; larger moves the camera in on the turntable. */
+    void setZoom(float z) {
+        zoom = z;
+        float bs = Math.max(1, Math.min(1.6f, z));
+        if (bs != bakeScale) {
+            bakeScale = bs;
+            prevUnder = prevMid = prevLabel = null;
+            fadeStart = -1;
+            rebake(false);
+        } else {
+            invalidate();
+        }
+    }
+
     void setSpinning(boolean on) {
         if (on == spinning) return;
         spinning = on;
@@ -108,8 +124,10 @@ final class SceneView extends View {
         int w = Math.round(s.width), h = Math.round(s.height);
         Bitmap art = artwork != null ? artwork : s.placeholderSleeve;
 
-        under = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        float bs = bakeScale;
+        under = Bitmap.createBitmap(Math.round(w * bs), Math.round(h * bs), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(under);
+        c.scale(bs, bs);
         drawPlate(c, s.background);
         if (s.sleeve != null) drawSleeve(c, s.sleeve, art, s.tint);
         drawPlate(c, s.plinth);
@@ -124,8 +142,10 @@ final class SceneView extends View {
         if (!box.intersect(0, 0, w, h)) box.set(0, 0, 1, 1);
         box.set((float) Math.floor(box.left), (float) Math.floor(box.top), (float) Math.ceil(box.right), (float) Math.ceil(box.bottom));
         midRect = new RectF(box);
-        mid = Bitmap.createBitmap(Math.max(1, (int) box.width()), Math.max(1, (int) box.height()), Bitmap.Config.ARGB_8888);
+        mid = Bitmap.createBitmap(Math.max(1, Math.round(box.width() * bs)), Math.max(1, Math.round(box.height() * bs)),
+                Bitmap.Config.ARGB_8888);
         c = new Canvas(mid);
+        c.scale(bs, bs);
         c.translate(-box.left, -box.top);
         for (int i = s.stack.size() - 1; i >= 0; i--) {
             Bitmap img = i < history.size() ? history.get(i) : s.stackPlaceholders[i % 4];
@@ -134,7 +154,7 @@ final class SceneView extends View {
         for (Scene.Plate f : s.foregrounds) drawPlate(c, f);
 
         label = makeLabel(artwork != null ? artwork : s.placeholderLabel, s);
-        if (!animated || sheen == null) sheen = makeSheen(s);
+        if (!animated || sheen == null) sheen = makeSheen(s, bs);
         invalidate();
     }
 
@@ -209,7 +229,7 @@ final class SceneView extends View {
 
     /** Circular label: center-cropped art, tinted. */
     private static Bitmap makeLabel(Bitmap art, Scene s) {
-        int size = Math.max(64, Math.min(640, Math.round(4 * s.labelR)));
+        int size = Math.max(64, Math.min(800, Math.round(5 * s.labelR)));
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Path circle = new Path();
@@ -222,8 +242,8 @@ final class SceneView extends View {
     }
 
     /** Two opposing soft highlights on the grooves; light from the top left. Doesn't rotate. */
-    private static Bitmap makeSheen(Scene s) {
-        int size = Math.max(16, Math.round(2 * s.recordR));
+    private static Bitmap makeSheen(Scene s, float bs) {
+        int size = Math.max(16, Math.round(2 * s.recordR * bs));
         float r = size / 2f, labelR = s.labelR * size / (2 * s.recordR);
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -300,10 +320,15 @@ final class SceneView extends View {
 
         int W = getWidth(), H = getHeight();
         // Aspect-fill (slightly overscanned so the drift never shows an edge), focal point kept centered.
-        float sc = Math.max(W / s.width, H / s.height) * (1 + 2 * DRIFT / Math.min(s.width, s.height));
+        // Zooming in centers on the sleeve and turntable (never further than they fit).
+        float z = Math.max(1, Math.min(zoom, s.maxZoom));
+        float sc = Math.max(W / s.width, H / s.height) * z * (1 + 2 * DRIFT / Math.min(s.width, s.height));
         float sw = s.width * sc, sh = s.height * sc;
-        float ox = clamp(W / 2f - s.focalX * sw, W - sw, 0);
-        float oy = clamp(H / 2f - s.focalY * sh, H - sh, 0);
+        float k = Math.min(1, (z - 1) / 0.3f);
+        // Aim a little below the content so it sits high, leaving the desk for subtitle and lyrics.
+        float fx = s.focalX + (s.contentX - s.focalX) * k, fy = s.focalY + (s.contentY + 0.06f - s.focalY) * k;
+        float ox = clamp(W / 2f - fx * sw, W - sw, 0);
+        float oy = clamp(H / 2f - fy * sh, H - sh, 0);
         double t = System.currentTimeMillis() / 1000.0;
         float dx = (float) (DRIFT * Math.sin(2 * Math.PI * t / 613)), dy = (float) (DRIFT * Math.sin(2 * Math.PI * t / 887));
         ox = clamp(ox + dx * sc, W - sw, 0);

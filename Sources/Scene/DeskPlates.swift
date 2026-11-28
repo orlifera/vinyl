@@ -593,12 +593,14 @@ extension PlaceholderPlates {
             ctx.restoreGState()
             ctx.setFillColor(rgb(0.95, 0.84, 0.6).cgColor)
             ctx.fillEllipse(in: ell(CGPoint(x: knob.x, y: knob.y - 14), 13, 5))
+            if SceneStyle.detailed { turntableDetails(ctx, night: night) }
         }
     }
 
     /// Tonearm: black post, silver pivot and counterweight, straight arm, headshell on the record.
     private static func tonearm(frame: CGRect) -> CGImage {
-        Raster.image(size: frame.size, scale: 2) { ctx in
+        if SceneStyle.detailed { return detailedTonearm(frame: frame) }
+        return Raster.image(size: frame.size, scale: 2) { ctx in
             ctx.translateBy(x: -frame.minX, y: -frame.minY)
             let post = CGPoint(x: 1170, y: 600)
             let pivot = CGPoint(x: 1172, y: 548)
@@ -669,6 +671,245 @@ extension PlaceholderPlates {
             ctx.fill(CGRect(x: -18, y: 4, width: 16, height: 7))
             ctx.setStrokeColor(rgb(0.7, 0.7, 0.72).cgColor); ctx.setLineWidth(1.5)
             ctx.move(to: CGPoint(x: -22, y: -4)); ctx.addLine(to: CGPoint(x: -32, y: -10)); ctx.strokePath()
+            ctx.restoreGState()
+        }
+    }
+
+    // MARK: - Detailed turntable (TV)
+
+    /// Point on the platter's ellipse at angle `a` (0 = right, π/2 = front), `dy` lower.
+    private static func onPlatter(_ a: CGFloat, rx: CGFloat = platterRX, ry: CGFloat = platterRY, dy: CGFloat = 0) -> CGPoint {
+        CGPoint(x: platterC.x + rx * cos(a), y: platterC.y + dy + ry * sin(a))
+    }
+
+    /// A small rounded box seen from the 3/4 view: top face plus a darker front face.
+    private static func button(_ ctx: CGContext, center c: CGPoint, w: CGFloat, d: CGFloat, h: CGFloat,
+                               top: NSColor, front: NSColor) {
+        let r = CGRect(x: c.x - w / 2, y: c.y - d / 2, width: w, height: d)
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 2, height: 3), blur: 3, color: rgb(0, 0, 0, 0.45).cgColor)
+        ctx.addPath(CGPath(roundedRect: r.offsetBy(dx: 0, dy: h), cornerWidth: 2.5, cornerHeight: 2, transform: nil))
+        ctx.setFillColor(front.cgColor); ctx.fillPath()
+        ctx.restoreGState()
+        ctx.addRect(CGRect(x: r.minX, y: r.midY, width: r.width, height: h)); ctx.setFillColor(front.cgColor); ctx.fillPath()
+        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 2.5, cornerHeight: 2, transform: nil))
+        ctx.setFillColor(top.cgColor); ctx.fillPath()
+        ctx.setStrokeColor(rgb(1, 1, 1, 0.35).cgColor); ctx.setLineWidth(0.8)
+        ctx.move(to: CGPoint(x: r.minX + 2, y: r.minY + 0.6)); ctx.addLine(to: CGPoint(x: r.maxX - 2, y: r.minY + 0.6)); ctx.strokePath()
+    }
+
+    private static func label(_ s: String, at p: CGPoint, size: CGFloat, color: NSColor) {
+        let attr = NSAttributedString(string: s, attributes: [
+            .font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: color, .kern: 0.6])
+        let sz = attr.size()
+        attr.draw(at: CGPoint(x: p.x - sz.width / 2, y: p.y - sz.height / 2))
+    }
+
+    /// Strobe dots, controls, pitch slider, trim, hinges and feet on top of the simple deck.
+    private static func turntableDetails(_ ctx: CGContext, night: Bool) {
+        let fl = ttFront.l, fr = ttFront.r
+
+        // Strobe dots on the platter rim (front half only; the back is hidden).
+        for i in 0..<120 {
+            let a = CGFloat.pi * CGFloat(i) / 119
+            let p = onPlatter(a, dy: platterH * 0.42)
+            let w = 1.7 * max(0.25, sin(a))
+            ctx.setFillColor(rgb(0.10, 0.10, 0.11, 0.75).cgColor)
+            ctx.fill(CGRect(x: p.x - w / 2, y: p.y - 2.2, width: w, height: 4.4))
+        }
+        // A thin bright bevel on the platter's top edge.
+        ctx.setStrokeColor(rgb(1, 1, 1, 0.55).cgColor); ctx.setLineWidth(1)
+        let bevel = CGMutablePath()
+        bevel.addArc(center: .zero, radius: 1, startAngle: 0.08, endAngle: .pi - 0.08, clockwise: false,
+                     transform: CGAffineTransform(translationX: platterC.x, y: platterC.y + 1).scaledBy(x: platterRX, y: platterRY))
+        ctx.beginPath(); ctx.addPath(bevel); ctx.strokePath()
+
+        // Chrome trim along the front edge of the top plate.
+        ctx.saveGState()
+        ctx.setLineWidth(1.6)
+        let trim = CGMutablePath(); trim.move(to: CGPoint(x: fl.x + 2, y: fl.y - 1)); trim.addLine(to: CGPoint(x: fr.x - 2, y: fr.y - 1))
+        ctx.addPath(trim); ctx.replacePathWithStrokedPath(); ctx.clip()
+        Raster.linearGradient(ctx, from: CGPoint(x: fl.x, y: 0), to: CGPoint(x: fr.x, y: 0),
+                              colors: [rgb(0.6, 0.6, 0.62), rgb(1, 1, 1), rgb(0.7, 0.7, 0.72), rgb(0.95, 0.95, 0.96), rgb(0.55, 0.55, 0.57)])
+        ctx.restoreGState()
+
+        // Front left: START·STOP, then 33 / 45 with a lit speed light.
+        let dark = rgb(0.13, 0.13, 0.14), darkFront = rgb(0.05, 0.05, 0.06)
+        button(ctx, center: CGPoint(x: 742, y: 722), w: 52, d: 12, h: 4, top: dark, front: darkFront)
+        label("START · STOP", at: CGPoint(x: 742, y: 722), size: 4.6, color: rgb(0.85, 0.85, 0.85, 0.85))
+        let silver = rgb(0.80, 0.80, 0.82), silverFront = rgb(0.48, 0.48, 0.50)
+        button(ctx, center: CGPoint(x: 800, y: 726), w: 22, d: 10, h: 3, top: silver, front: silverFront)
+        button(ctx, center: CGPoint(x: 828, y: 728), w: 22, d: 10, h: 3, top: silver, front: silverFront)
+        label("33", at: CGPoint(x: 800, y: 726), size: 5.5, color: rgb(0.15, 0.15, 0.16))
+        label("45", at: CGPoint(x: 828, y: 728), size: 5.5, color: rgb(0.15, 0.15, 0.16))
+        let led = CGPoint(x: 800, y: 715)
+        ellipseGlow(ctx, center: led, rx: 9, ry: 6, color: rgb(0.45, 1, 0.55), alpha: night ? 0.7 : 0.45)
+        ctx.setFillColor(rgb(0.6, 1, 0.65).cgColor); ctx.fillEllipse(in: ell(led, 2.2, 1.5))
+
+        // Pitch slider along the right edge, with tick marks and a silver fader cap.
+        let sTop = CGPoint(x: 1222, y: 636), sBot = CGPoint(x: 1229, y: 712)
+        ctx.setStrokeColor(rgb(0.05, 0.05, 0.06, 0.9).cgColor); ctx.setLineWidth(3.2); ctx.setLineCap(.round)
+        ctx.move(to: sTop); ctx.addLine(to: sBot); ctx.strokePath()
+        ctx.setStrokeColor(rgb(1, 1, 1, 0.25).cgColor); ctx.setLineWidth(0.7)
+        ctx.move(to: CGPoint(x: sTop.x + 1.8, y: sTop.y)); ctx.addLine(to: CGPoint(x: sBot.x + 1.8, y: sBot.y)); ctx.strokePath()
+        for k in 0...8 {
+            let t = CGFloat(k) / 8
+            let p = CGPoint(x: sTop.x + (sBot.x - sTop.x) * t, y: sTop.y + (sBot.y - sTop.y) * t)
+            ctx.setStrokeColor(rgb(0.2, 0.2, 0.2, k == 4 ? 0.8 : 0.45).cgColor); ctx.setLineWidth(0.8)
+            ctx.move(to: CGPoint(x: p.x - (k == 4 ? 12 : 9), y: p.y)); ctx.addLine(to: CGPoint(x: p.x - 4, y: p.y)); ctx.strokePath()
+        }
+        let cap = CGPoint(x: (sTop.x + sBot.x) / 2, y: (sTop.y + sBot.y) / 2 + 3)
+        button(ctx, center: cap, w: 16, d: 7, h: 4, top: rgb(0.88, 0.88, 0.9), front: rgb(0.5, 0.5, 0.52))
+        ctx.setFillColor(rgb(0.1, 0.1, 0.1, 0.8).cgColor); ctx.fill(CGRect(x: cap.x - 7, y: cap.y - 0.4, width: 14, height: 0.8))
+
+        // Dust-cover hinges on the back edge, behind the platter.
+        ctx.saveGState()
+        ctx.addRect(CGRect(x: 0, y: 0, width: plateW, height: plateH))
+        ctx.addEllipse(in: ell(platterC, platterRX + 1, platterRY + 1))
+        ctx.clip(using: .evenOdd)
+        defer { ctx.restoreGState() }
+        for hx: CGFloat in [790, 1150] {
+            let r = CGRect(x: hx - 17, y: 556, width: 34, height: 11)
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 2, height: 3), blur: 3, color: rgb(0, 0, 0, 0.4).cgColor)
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: 2, cornerHeight: 2, transform: nil))
+            ctx.setFillColor(rgb(0.12, 0.12, 0.13).cgColor); ctx.fillPath()
+            ctx.restoreGState()
+            ctx.setFillColor(rgb(1, 1, 1, 0.18).cgColor); ctx.fill(CGRect(x: r.minX + 2, y: r.minY + 1, width: r.width - 4, height: 1.2))
+        }
+
+        ctx.restoreGState(); ctx.saveGState()   // end of the hinge clip
+
+        // Feet under the front corners.
+        for fx: CGFloat in [fl.x + 26, fr.x - 26] {
+            let r = CGRect(x: fx - 22, y: ttBaseBottom - 1, width: 44, height: 9)
+            ctx.saveGState(); ctx.addPath(CGPath(roundedRect: r, cornerWidth: 3, cornerHeight: 3, transform: nil)); ctx.clip()
+            Raster.linearGradient(ctx, from: CGPoint(x: r.minX, y: 0), to: CGPoint(x: r.maxX, y: 0),
+                                  colors: [rgb(0.10, 0.10, 0.11), rgb(0.42, 0.42, 0.44), rgb(0.08, 0.08, 0.09)])
+            ctx.restoreGState()
+        }
+    }
+
+    /// Detailed tonearm: base plate, gimbal pivot, ridged counterweight, anti-skate dial,
+    /// S-shaped arm, headshell with finger lift and cartridge, arm rest and lift lever.
+    private static func detailedTonearm(frame: CGRect) -> CGImage {
+        Raster.image(size: frame.size, scale: 2) { ctx in
+            ctx.translateBy(x: -frame.minX, y: -frame.minY)
+            let post = CGPoint(x: 1170, y: 604)
+            let pivot = CGPoint(x: 1170, y: 552)
+            let head = CGPoint(x: 978, y: 652)
+            let chrome = [rgb(0.55, 0.55, 0.57), rgb(1, 1, 1), rgb(0.72, 0.72, 0.74), rgb(0.92, 0.92, 0.93), rgb(0.42, 0.42, 0.44)]
+            func cylinder(_ c: CGPoint, rx: CGFloat, ry: CGFloat, h: CGFloat, colors: [NSColor], top: NSColor, shadow: Bool = false) {
+                let body = CGMutablePath()
+                body.addRect(CGRect(x: c.x - rx, y: c.y - h, width: 2 * rx, height: h))
+                body.addEllipse(in: ell(c, rx, ry))
+                ctx.saveGState()
+                if shadow { ctx.setShadow(offset: CGSize(width: 9, height: 10), blur: 9, color: rgb(0, 0, 0, 0.45).cgColor) }
+                ctx.addPath(body); ctx.setFillColor(colors[colors.count / 2].cgColor); ctx.fillPath()
+                ctx.restoreGState()
+                ctx.saveGState(); ctx.addPath(body); ctx.clip()
+                Raster.linearGradient(ctx, from: CGPoint(x: c.x - rx, y: 0), to: CGPoint(x: c.x + rx, y: 0), colors: colors)
+                ctx.restoreGState()
+                ctx.setFillColor(top.cgColor); ctx.fillEllipse(in: ell(CGPoint(x: c.x, y: c.y - h), rx, ry))
+            }
+
+            // Arm rest: a post with a cradle, front right.
+            let rest = CGPoint(x: 1214, y: 640)
+            cylinder(rest, rx: 3.5, ry: 1.6, h: 20, colors: [rgb(0.1, 0.1, 0.1), rgb(0.35, 0.35, 0.36), rgb(0.08, 0.08, 0.08)],
+                     top: rgb(0.3, 0.3, 0.3), shadow: true)
+            ctx.setStrokeColor(rgb(0.12, 0.12, 0.13).cgColor); ctx.setLineWidth(2.5)
+            ctx.addArc(center: CGPoint(x: rest.x, y: rest.y - 22), radius: 6, startAngle: 0.2, endAngle: .pi - 0.2, clockwise: false)
+            ctx.strokePath()
+
+            // Lift lever: a short arm with a knob, beside the post.
+            cylinder(CGPoint(x: 1222, y: 600), rx: 7, ry: 3, h: 10, colors: chrome, top: rgb(0.85, 0.85, 0.86), shadow: true)
+            ctx.setStrokeColor(rgb(0.75, 0.75, 0.77).cgColor); ctx.setLineWidth(2.4); ctx.setLineCap(.round)
+            ctx.move(to: CGPoint(x: 1222, y: 590)); ctx.addLine(to: CGPoint(x: 1240, y: 600)); ctx.strokePath()
+            ctx.setFillColor(rgb(0.1, 0.1, 0.1).cgColor); ctx.fillEllipse(in: ell(CGPoint(x: 1241, y: 600), 3.5, 3))
+
+            // Base plate (chrome ring) and black post with a chrome collar.
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 6, height: 6), blur: 6, color: rgb(0, 0, 0, 0.4).cgColor)
+            ctx.addEllipse(in: ell(post, 36, 14)); ctx.setFillColor(rgb(0.7, 0.7, 0.72).cgColor); ctx.fillPath()
+            ctx.restoreGState()
+            ctx.saveGState(); ctx.addEllipse(in: ell(post, 36, 14)); ctx.clip()
+            Raster.linearGradient(ctx, from: CGPoint(x: post.x - 36, y: post.y - 14), to: CGPoint(x: post.x + 36, y: post.y + 14), colors: chrome)
+            ctx.restoreGState()
+            ctx.setFillColor(rgb(0.1, 0.1, 0.11).cgColor); ctx.fillEllipse(in: ell(CGPoint(x: post.x, y: post.y - 1), 27, 10))
+            cylinder(post, rx: 18, ry: 7, h: 34, colors: [rgb(0.05, 0.05, 0.06), rgb(0.30, 0.29, 0.29), rgb(0.06, 0.06, 0.07)],
+                     top: rgb(0.22, 0.22, 0.22))
+            cylinder(CGPoint(x: post.x, y: post.y - 30), rx: 19, ry: 7, h: 6, colors: chrome, top: rgb(0.9, 0.9, 0.91))
+
+            // Anti-skate dial on the base.
+            let dial = CGPoint(x: 1130, y: 612)
+            cylinder(dial, rx: 9, ry: 4, h: 6, colors: chrome, top: rgb(0.2, 0.2, 0.21), shadow: true)
+            ctx.setStrokeColor(rgb(0.95, 0.95, 0.95).cgColor); ctx.setLineWidth(0.9)
+            ctx.move(to: CGPoint(x: dial.x, y: dial.y - 6)); ctx.addLine(to: CGPoint(x: dial.x + 6, y: dial.y - 8)); ctx.strokePath()
+
+            // Arm shadow on the plinth and record.
+            ctx.saveGState()
+            ctx.setStrokeColor(rgb(0, 0, 0, 0.26).cgColor); ctx.setLineWidth(6); ctx.setLineCap(.round)
+            ctx.setShadow(offset: .zero, blur: 7, color: rgb(0, 0, 0, 0.4).cgColor)
+            ctx.move(to: CGPoint(x: pivot.x + 6, y: pivot.y + 56))
+            ctx.addCurve(to: CGPoint(x: head.x + 14, y: head.y + 18), control1: CGPoint(x: 1120, y: 640), control2: CGPoint(x: 1040, y: 650))
+            ctx.strokePath()
+            ctx.restoreGState()
+
+            // Counterweight on its stub, behind the pivot: ridged chrome drum.
+            ctx.saveGState()
+            ctx.setStrokeColor(rgb(0.6, 0.6, 0.62).cgColor); ctx.setLineWidth(4)
+            ctx.move(to: pivot); ctx.addLine(to: CGPoint(x: pivot.x + 30, y: pivot.y - 20)); ctx.strokePath()
+            ctx.translateBy(x: pivot.x + 36, y: pivot.y - 24); ctx.rotate(by: -0.58)
+            let cw = CGRect(x: -16, y: -14, width: 32, height: 28)
+            ctx.addPath(CGPath(roundedRect: cw, cornerWidth: 4, cornerHeight: 4, transform: nil)); ctx.clip()
+            Raster.linearGradient(ctx, from: CGPoint(x: 0, y: -14), to: CGPoint(x: 0, y: 14),
+                                  colors: [rgb(0.98, 0.98, 0.98), rgb(0.62, 0.62, 0.64), rgb(0.82, 0.82, 0.84), rgb(0.28, 0.28, 0.30)])
+            for k in 0..<7 {
+                let x = -13 + CGFloat(k) * 4.3
+                ctx.setFillColor(rgb(0, 0, 0, 0.22).cgColor); ctx.fill(CGRect(x: x, y: -14, width: 1.1, height: 28))
+            }
+            ctx.setFillColor(rgb(0.1, 0.1, 0.1, 0.85).cgColor); ctx.fill(CGRect(x: 10, y: -14, width: 6, height: 28))
+            ctx.restoreGState()
+
+            // S-shaped arm tube.
+            let arm = CGMutablePath()
+            arm.move(to: pivot)
+            arm.addCurve(to: CGPoint(x: 1065, y: 610), control1: CGPoint(x: 1140, y: 600), control2: CGPoint(x: 1100, y: 590))
+            arm.addCurve(to: CGPoint(x: head.x + 8, y: head.y - 6), control1: CGPoint(x: 1030, y: 628), control2: CGPoint(x: 1010, y: 650))
+            ctx.setLineCap(.round)
+            ctx.addPath(arm); ctx.setStrokeColor(rgb(0.45, 0.45, 0.47).cgColor); ctx.setLineWidth(6.5); ctx.strokePath()
+            ctx.addPath(arm); ctx.setStrokeColor(rgb(0.78, 0.78, 0.8).cgColor); ctx.setLineWidth(4.5); ctx.strokePath()
+            ctx.saveGState(); ctx.translateBy(x: 0, y: -1.6)
+            ctx.addPath(arm); ctx.setStrokeColor(rgb(1, 1, 1, 0.95).cgColor); ctx.setLineWidth(1.4); ctx.strokePath()
+            ctx.restoreGState()
+
+            // Gimbal pivot: two chrome rings.
+            for (r, a) in [(CGFloat(15), CGFloat(0.0)), (CGFloat(10), CGFloat(1))] {
+                ctx.saveGState(); ctx.addEllipse(in: ell(pivot, r, r * 0.9)); ctx.clip()
+                Raster.linearGradient(ctx, from: CGPoint(x: pivot.x - r, y: pivot.y - r), to: CGPoint(x: pivot.x + r, y: pivot.y + r),
+                                      colors: a == 0 ? [rgb(1, 1, 1), rgb(0.55, 0.55, 0.57), rgb(0.25, 0.25, 0.27)]
+                                                     : [rgb(0.2, 0.2, 0.22), rgb(0.7, 0.7, 0.72), rgb(0.95, 0.95, 0.96)])
+                ctx.restoreGState()
+            }
+            ctx.setFillColor(rgb(0.08, 0.08, 0.09).cgColor); ctx.fillEllipse(in: ell(pivot, 3, 3))
+
+            // Headshell, finger lift and cartridge.
+            ctx.saveGState()
+            ctx.translateBy(x: head.x, y: head.y); ctx.rotate(by: -0.42)
+            ctx.setShadow(offset: CGSize(width: 3, height: 6), blur: 5, color: rgb(0, 0, 0, 0.5).cgColor)
+            let shell = CGMutablePath()
+            shell.move(to: CGPoint(x: 12, y: -5)); shell.addLine(to: CGPoint(x: -24, y: -8))
+            shell.addLine(to: CGPoint(x: -26, y: 8)); shell.addLine(to: CGPoint(x: 12, y: 5)); shell.closeSubpath()
+            ctx.addPath(shell); ctx.setFillColor(rgb(0.2, 0.2, 0.21).cgColor); ctx.fillPath()
+            ctx.restoreGState()
+            ctx.saveGState()
+            ctx.translateBy(x: head.x, y: head.y); ctx.rotate(by: -0.42)
+            ctx.setFillColor(rgb(1, 1, 1, 0.25).cgColor); ctx.fill(CGRect(x: -24, y: -7.5, width: 34, height: 1.2))
+            ctx.setFillColor(rgb(0.06, 0.06, 0.07).cgColor); ctx.fill(CGRect(x: -20, y: 3, width: 18, height: 9))     // cartridge
+            ctx.setFillColor(rgb(0.78, 0.20, 0.16).cgColor); ctx.fill(CGRect(x: -20, y: 9, width: 18, height: 3))     // stylus guard
+            ctx.setStrokeColor(rgb(0.75, 0.75, 0.77).cgColor); ctx.setLineWidth(1.6); ctx.setLineCap(.round)
+            ctx.move(to: CGPoint(x: -24, y: -6)); ctx.addCurve(to: CGPoint(x: -40, y: -16), control1: CGPoint(x: -32, y: -6), control2: CGPoint(x: -36, y: -12))
+            ctx.strokePath()
             ctx.restoreGState()
         }
     }

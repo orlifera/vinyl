@@ -55,6 +55,8 @@ final class Scene {
     /** Multiply color for album art (mix of white and the scene light), or 0 for none. */
     final int tint;
     final float vignette, grain;
+    /** Center of the sleeve + turntable (normalized), and how far the camera can zoom on them. */
+    final float contentX, contentY, maxZoom;
 
     final Bitmap recordTexture, placeholderLabel, placeholderSleeve;
     final Bitmap[] stackPlaceholders = new Bitmap[4];
@@ -104,6 +106,17 @@ final class Scene {
             tint = t != null ? mixTint(t.getString("color"), (float) t.getDouble("amount")) : 0;
             vignette = (float) cfg.optDouble("vignette", 0.2);
             grain = (float) cfg.optDouble("grain", 0.5);
+
+            // The interesting part: the sleeve plus the deck around the record (plinth, tonearm).
+            float cx = recordCenter.x, cy = recordCenter.y, r = recordR;
+            float left = cx - r * 1.1f, top = cy - r * 0.9f, right = cx + r * 2f, bottom = cy + r * 1.05f;
+            if (sleeve != null) for (PointF p : sleeve.corners) {
+                left = Math.min(left, p.x); top = Math.min(top, p.y); right = Math.max(right, p.x); bottom = Math.max(bottom, p.y);
+            }
+            float cw = (right - left) * 1.06f, ch = (bottom - top) * 1.06f;
+            contentX = (left + right) / 2 / width;
+            contentY = (top + bottom) / 2 / height;
+            maxZoom = Math.max(1, Math.min(width / cw, height / ch));
         } catch (org.json.JSONException e) {
             throw new IOException("bad scene " + id, e);
         }

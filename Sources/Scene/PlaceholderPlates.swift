@@ -56,6 +56,12 @@ enum SceneTheme: String, CaseIterable {
     }
 }
 
+/// Drawing style: `detailed` adds controls, strobe dots and a fuller tonearm to the room scenes'
+/// turntable (the TV, where it's seen bigger). Set by VINYL_DETAILED when exporting.
+enum SceneStyle {
+    static var detailed = false
+}
+
 enum PlaceholderPlates {
     /// Only the current scene's plates are kept (they're large).
     private static var cache: (id: SceneID, plates: ScenePlates)?

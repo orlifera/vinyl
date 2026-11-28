@@ -95,6 +95,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         spotify = new Spotify(this, getString(R.string.spotify_client_id).trim());
         loginServer = new LoginServer(spotify, this);
         buildViews();
+        sceneView.setZoom(Settings.SIZE_ZOOM[settings.size()]);
         sceneIndex = Scene.indexOf(prefs.getString("scene", Scene.IDS[0]));
         loadScene(false);
         applyTheme();
@@ -358,6 +359,10 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         rows.add(row("Scene", () -> Scene.NAMES[sceneIndex], dir -> {
             sceneIndex = (sceneIndex + (dir < 0 ? Scene.IDS.length - 1 : 1)) % Scene.IDS.length;
             loadScene(false);
+        }));
+        rows.add(row("Turntable size", () -> Settings.SIZE_NAMES[settings.size()], dir -> {
+            settings.setSize(settings.size() + (dir < 0 ? -1 : 1));
+            sceneView.setZoom(Settings.SIZE_ZOOM[settings.size()]);
         }));
         rows.add(row("Colours", () -> settings.theme().label, dir -> {
             settings.setTheme(settings.theme().next(dir));
