@@ -38,6 +38,16 @@ final class Spotify {
     static final class NowPlaying {
         String trackKey = "", title = "", artist = "", album = "", artUrl;
         boolean playing;
+        /** Position when sampled (-1 unknown), track length (0 unknown), and when it was sampled. */
+        long positionMs = -1, durationMs;
+        long sampledAt = android.os.SystemClock.elapsedRealtime();
+
+        /** Position now, moving on while playing. -1 if unknown. */
+        long positionNow() {
+            if (positionMs < 0) return -1;
+            long p = positionMs + (playing ? android.os.SystemClock.elapsedRealtime() - sampledAt : 0);
+            return durationMs > 0 ? Math.min(p, durationMs) : p;
+        }
     }
 
     static final class AuthException extends IOException {
@@ -156,6 +166,8 @@ final class Spotify {
             if (item == null) return null;
             NowPlaying np = new NowPlaying();
             np.playing = o.optBoolean("is_playing");
+            np.positionMs = o.optLong("progress_ms", -1);
+            np.durationMs = item.optLong("duration_ms", 0);
             np.title = item.optString("name");
             JSONObject album = item.optJSONObject("album");
             JSONArray images;

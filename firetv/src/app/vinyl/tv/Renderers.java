@@ -137,7 +137,9 @@ final class Renderers {
         String state = tag(soap(r, "GetTransportInfo"), "CurrentTransportState");
         boolean playing = "PLAYING".equals(state) || "TRANSITIONING".equals(state);
         if (!playing && !"PAUSED_PLAYBACK".equals(state)) return null;
-        String meta = tag(soap(r, "GetPositionInfo"), "TrackMetaData");
+        String pos = soap(r, "GetPositionInfo");
+        long sampledAt = android.os.SystemClock.elapsedRealtime();
+        String meta = tag(pos, "TrackMetaData");
         if (meta == null) return null;
         meta = unescape(meta);
         String title = unescape(tag(meta, "dc:title"));
@@ -151,6 +153,10 @@ final class Renderers {
         String album = unescape(tag(meta, "upnp:album"));
         np.album = album != null ? album : "";
         np.trackKey = "upnp|" + np.title + "|" + np.artist + "|" + np.album;
+        np.positionMs = hms(tag(pos, "RelTime"));
+        np.durationMs = Math.max(0, hms(tag(pos, "TrackDuration")));
+        if (np.durationMs == 0 && np.positionMs == 0) np.positionMs = -1;   // speaker doesn't know
+        np.sampledAt = sampledAt;
         String art = unescape(tag(meta, "upnp:albumArtURI"));
         // AirPlay covers are only kept inside the speaker (a relative path it doesn't serve).
         np.artUrl = art != null && trustedArt(art, r) ? art : cover(np.title, np.artist, np.album);
@@ -219,6 +225,18 @@ final class Renderers {
             return null;
         }
         return found;
+    }
+
+    /** "0:03:16" or "00:03:16.250" → ms; -1 if missing or "NOT_IMPLEMENTED". */
+    private static long hms(String s) {
+        if (s == null) return -1;
+        String[] p = s.trim().split(":");
+        if (p.length != 3) return -1;
+        try {
+            return Math.round((Integer.parseInt(p[0]) * 3600 + Integer.parseInt(p[1]) * 60 + Double.parseDouble(p[2])) * 1000);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     /** Lowercase, without "(Deluxe Edition)"-style suffixes and punctuation. */

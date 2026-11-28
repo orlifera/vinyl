@@ -107,7 +107,7 @@ public final class WatchService extends Service {
         PowerManager pm = getSystemService(PowerManager.class);
         boolean screenOn = pm.isInteractive();
         if (!screenOn) {
-            if (!getSharedPreferences("vinyl", MODE_PRIVATE).getBoolean("wakeTv", true)) return;
+            if (!new Settings(this).mayWakeTv()) return;   // off, or quiet hours
             Log.i(TAG, "music started, TV in standby: waking it");
             @SuppressWarnings("deprecation")
             PowerManager.WakeLock wake = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
