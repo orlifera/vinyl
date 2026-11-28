@@ -97,6 +97,23 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         buildViews();
         sceneIndex = Scene.indexOf(prefs.getString("scene", Scene.IDS[0]));
         loadScene(false);
+        applyTheme();
+    }
+
+    /** Panels, text and progress line in the colour theme's tones. */
+    private void applyTheme() {
+        Theme t = settings.theme();
+        GradientDrawable bgd = new GradientDrawable();
+        bgd.setColor(t.panel(235));
+        bgd.setCornerRadius(dp(20));
+        panel.setBackground(bgd);
+        captionDetail.setTextColor(t.text(220));
+        lyricNext.setTextColor(t.text(150));
+        panelText.setTextColor(t.text(230));
+        panelHint.setTextColor(t.text(150));
+        progress.setFill(t.progress);
+        settingsPanel.setTheme(t);
+        wall.setBackgroundTone(t.wall);
     }
 
     @Override
@@ -187,6 +204,12 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         captionTitle = text(30, Color.WHITE, true);
         captionDetail = text(19, Color.argb(220, 228, 240, 226), false);
         progress = new ProgressLine(this);
+        // Title and lyrics each get their own half of the bottom edge, so they never overlap.
+        for (TextView t : new TextView[]{captionTitle, captionDetail}) {
+            t.setMaxWidth(dp(400));
+            t.setMaxLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         caption.addView(captionTitle, wrap());
         caption.addView(captionDetail, wrap());
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(300), dp(10));
@@ -205,7 +228,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         lyricNext = text(19, Color.argb(150, 228, 240, 226), false);
         for (TextView t : new TextView[]{lyricNow, lyricNext}) {
             t.setGravity(Gravity.END);
-            t.setMaxWidth(dp(430));
+            t.setMaxWidth(dp(400));
         }
         lyricBox.addView(lyricNow, wrap());
         LinearLayout.LayoutParams nlp = wrap();
@@ -283,7 +306,11 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         ProgressLine(android.content.Context c) {
             super(c);
             track.setColor(Color.argb(70, 255, 255, 255));
-            fill.setColor(Color.argb(230, 214, 240, 200));
+        }
+
+        void setFill(int color) {
+            fill.setColor(Color.argb(230, Color.red(color), Color.green(color), Color.blue(color)));
+            invalidate();
         }
 
         void set(float f) {
@@ -306,7 +333,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
 
     private void loadScene(boolean announce) {
         try {
-            sceneView.setScene(new Scene(getAssets(), settings.sceneRoot(), Scene.IDS[sceneIndex]));
+            sceneView.setScene(new Scene(getAssets(), settings.theme().sceneRoot, Scene.IDS[sceneIndex]));
         } catch (IOException e) {
             Log.e(TAG, "scene", e);
         }
@@ -332,9 +359,10 @@ public final class MainActivity extends Activity implements LoginServer.Listener
             sceneIndex = (sceneIndex + (dir < 0 ? Scene.IDS.length - 1 : 1)) % Scene.IDS.length;
             loadScene(false);
         }));
-        rows.add(row("Colours", () -> settings.green() ? "Green" : "Warm", dir -> {
-            settings.setGreen(!settings.green());
+        rows.add(row("Colours", () -> settings.theme().label, dir -> {
+            settings.setTheme(settings.theme().next(dir));
             loadScene(false);
+            applyTheme();
         }));
         rows.add(toggle("Turn the TV on when music starts", Settings.WAKE_TV));
         rows.add(toggle("…but not at night (23:00–8:00)", Settings.QUIET_HOURS));

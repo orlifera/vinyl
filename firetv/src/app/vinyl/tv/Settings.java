@@ -23,12 +23,10 @@ final class Settings {
 
     void toggle(String key) { prefs.edit().putBoolean(key, !get(key)).apply(); }
 
-    /** Scene colours: green (default) or the original warm ones. */
-    boolean green() { return prefs.getBoolean("green", true); }
+    /** Colour theme (green by default). */
+    Theme theme() { return Theme.named(prefs.getString("theme", "green")); }
 
-    void setGreen(boolean on) { prefs.edit().putBoolean("green", on).apply(); }
-
-    String sceneRoot() { return green() ? "scenes-green" : "scenes"; }
+    void setTheme(Theme t) { prefs.edit().putString("theme", t.name()).apply(); }
 
     /** May WatchService switch the TV on right now? */
     boolean mayWakeTv() {

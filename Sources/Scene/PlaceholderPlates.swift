@@ -25,17 +25,33 @@ struct ScenePlates {
     var isPhoto = false
 }
 
-/// Colour theme for the drawn scenes. Warm is the Mac default; green is offered on the TV
-/// (set by VINYL_THEME=green when exporting).
-enum SceneTheme {
-    static var green = false
+/// Colour theme for the drawn scenes. Warm is the Mac default; the others are offered on the
+/// TV (set by VINYL_THEME when exporting).
+enum SceneTheme: String, CaseIterable {
+    case warm, green, wine, gray
 
-    /// The light colour multiplied into album art, per scene, for the green theme.
-    static func greenTint(_ id: SceneID) -> String? {
-        switch id {
-        case .listeningRoom: return "#F1F9EB"
-        case .afterHours: return "#E2F2CF"
-        case .turntable: return nil
+    static var current: SceneTheme = .warm
+
+    /// Pick the value for the current theme.
+    static func pick<T>(_ warm: T, green: T, wine: T, gray: T) -> T {
+        switch current {
+        case .warm: return warm
+        case .green: return green
+        case .wine: return wine
+        case .gray: return gray
+        }
+    }
+
+    /// The light colour multiplied into album art, per scene (nil = keep the scene's own).
+    static func tint(_ id: SceneID) -> String? {
+        switch (current, id) {
+        case (.warm, _), (_, .turntable): return nil
+        case (.green, .listeningRoom): return "#F1F9EB"
+        case (.green, .afterHours): return "#E2F2CF"
+        case (.wine, .listeningRoom): return "#FBEEEF"
+        case (.wine, .afterHours): return "#FFD9D2"
+        case (.gray, .listeningRoom): return "#F4F5F7"
+        case (.gray, .afterHours): return "#F1EEE8"
         }
     }
 }
@@ -91,9 +107,11 @@ enum PlaceholderPlates {
     private static var stackPlaceholders: [CGImage] = []
     static func stackPlaceholder(_ i: Int) -> CGImage {
         if stackPlaceholders.isEmpty {
-            let tones: [(Float, Float, Float)] = SceneTheme.green
-                ? [(0.44, 0.56, 0.42), (0.16, 0.26, 0.22), (0.70, 0.76, 0.66), (0.26, 0.40, 0.30)]
-                : [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)]
+            let tones: [(Float, Float, Float)] = SceneTheme.pick(
+                [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)],
+                green: [(0.44, 0.56, 0.42), (0.16, 0.26, 0.22), (0.70, 0.76, 0.66), (0.26, 0.40, 0.30)],
+                wine: [(0.48, 0.14, 0.20), (0.74, 0.58, 0.60), (0.26, 0.08, 0.13), (0.86, 0.78, 0.76)],
+                gray: [(0.46, 0.47, 0.50), (0.20, 0.21, 0.23), (0.76, 0.77, 0.78), (0.34, 0.36, 0.40)])
             stackPlaceholders = tones.map { t in
                 Raster.pixels(width: 256, height: 256) { x, y in
                     let g = Noise.value(Float(x) * 0.5, Float(y) * 0.5) * 0.03
@@ -164,8 +182,10 @@ enum PlaceholderPlates {
             // Big soft falloff so the table isn't flat.
             let nx = px / Float(plateW) - 0.55, ny = py / Float(plateH) - 0.45
             shade *= 1 - 0.25 * (nx * nx + ny * ny)
-            return SceneTheme.green ? (0.44 * shade, 0.58 * shade, 0.45 * shade, 1)   // green-painted planks
-                                    : (0.80 * shade, 0.56 * shade, 0.31 * shade, 1)
+            // Honey wood, or painted / stained planks per theme.
+            let c: (Float, Float, Float) = SceneTheme.pick((0.80, 0.56, 0.31), green: (0.44, 0.58, 0.45),
+                                                           wine: (0.56, 0.24, 0.29), gray: (0.57, 0.58, 0.60))
+            return (c.0 * shade, c.1 * shade, c.2 * shade, 1)
         }
     }
 
@@ -623,7 +643,7 @@ extension PlaceholderPlates {
                 try? data.write(to: sd.appendingPathComponent("plates.json"))
             }
             var tvConfig = config
-            if SceneTheme.green, let t = tvConfig.tint, let g = SceneTheme.greenTint(id) {
+            if let t = tvConfig.tint, let g = SceneTheme.tint(id) {
                 tvConfig.tint = TintConfig(color: g, amount: t.amount)
             }
             if let data = try? JSONEncoder().encode(tvConfig) {

@@ -107,9 +107,10 @@ final class Scene {
         } catch (org.json.JSONException e) {
             throw new IOException("bad scene " + id, e);
         }
-        recordTexture = bitmap(assets, root + "/record.png");
-        placeholderLabel = bitmap(assets, root + "/label.png");
-        placeholderSleeve = bitmap(assets, root + "/sleeve.png");
+        // Shared by every theme (only one copy is packaged).
+        recordTexture = bitmap(assets, "scenes/record.png");
+        placeholderLabel = bitmap(assets, "scenes/label.png");
+        placeholderSleeve = bitmap(assets, "scenes/sleeve.png");
         for (int i = 0; i < 4; i++) stackPlaceholders[i] = bitmap(assets, root + "/stack" + i + ".png");
     }
 

@@ -35,6 +35,9 @@ final class WallView extends View {
     private int flipCol, flipRow, flipTo;
     private final java.util.Map<Long, Integer> overrides = new java.util.HashMap<>();
     private final java.util.Random rng = new java.util.Random();
+    private int background = Color.rgb(10, 17, 13);
+
+    void setBackgroundTone(int c) { background = c; invalidate(); }
 
     WallView(Context c) {
         super(c);
@@ -61,7 +64,7 @@ final class WallView extends View {
     @Override
     protected void onDraw(Canvas c) {
         int W = getWidth(), H = getHeight();
-        c.drawColor(Color.rgb(10, 17, 13));
+        c.drawColor(background);
         if (covers.isEmpty()) return;
         long now = SystemClock.uptimeMillis();
         float t = (now - start) / 1000f;

@@ -30,6 +30,7 @@ final class SettingsPanel extends LinearLayout {
     private final LinearLayout list;
     private final TextView hint;
     private int focus;
+    private Theme theme = Theme.GREEN;
 
     SettingsPanel(Context c) {
         super(c);
@@ -51,6 +52,16 @@ final class SettingsPanel extends LinearLayout {
         hint = text(13, Color.argb(150, 228, 240, 226), false);
         hint.setText("▲ ▼ choose   ·   ◀ ▶ or OK change   ·   Back close");
         addView(hint, new LayoutParams(-2, -2));
+    }
+
+    void setTheme(Theme t) {
+        theme = t;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(t.panel(238));
+        bg.setCornerRadius(dp(20));
+        setBackground(bg);
+        hint.setTextColor(t.text(150));
+        refresh();
     }
 
     void setRows(List<Row> newRows) {
@@ -81,11 +92,11 @@ final class SettingsPanel extends LinearLayout {
             boolean f = i == focus;
             GradientDrawable d = new GradientDrawable();
             d.setCornerRadius(dp(10));
-            d.setColor(f ? Color.argb(70, 190, 235, 190) : Color.TRANSPARENT);
+            d.setColor(f ? Color.argb(70, Color.red(theme.focus), Color.green(theme.focus), Color.blue(theme.focus)) : Color.TRANSPARENT);
             ((LinearLayout) tv[0].getParent()).setBackground(d);
-            int c = f ? Color.WHITE : Color.argb(200, 228, 240, 226);
+            int c = f ? Color.WHITE : theme.text(200);
             tv[0].setTextColor(c);
-            tv[1].setTextColor(f ? Color.rgb(170, 228, 160) : c);
+            tv[1].setTextColor(f ? theme.accent : c);
         }
     }
 

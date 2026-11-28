@@ -31,8 +31,12 @@ echo "==> Scene art (from the Mac app)"
 [[ -x build/Vinyl.app/Contents/MacOS/Vinyl && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/DeskPlates.swift \
    && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/PlaceholderPlates.swift ]] || scripts/build-app.sh
 VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes" build/Vinyl.app/Contents/MacOS/Vinyl
-VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes-green" VINYL_THEME=green build/Vinyl.app/Contents/MacOS/Vinyl
-[[ -f "$OUT/assets/scenes/record.png" && -f "$OUT/assets/scenes-green/record.png" ]] || { echo "scene export failed" >&2; exit 1; }
+for theme in green wine gray; do
+  VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes-$theme" VINYL_THEME=$theme build/Vinyl.app/Contents/MacOS/Vinyl
+  # Record, label and sleeve don't change with the theme: keep one copy, in scenes/.
+  rm -f "$OUT/assets/scenes-$theme"/{record,label,sleeve}.png
+done
+[[ -f "$OUT/assets/scenes/record.png" && -f "$OUT/assets/scenes-gray/stack0.png" ]] || { echo "scene export failed" >&2; exit 1; }
 
 cat > "$OUT/res-gen/values/config.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>

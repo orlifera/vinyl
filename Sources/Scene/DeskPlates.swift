@@ -56,7 +56,9 @@ extension PlaceholderPlates {
     }
 
     private static func palette(_ night: Bool) -> Palette {
-        if SceneTheme.green {
+        switch SceneTheme.current {
+        case .warm: break
+        case .green:
             return night
                 ? Palette(wallMid: rgb(0.40, 0.58, 0.46), wallDark: rgb(0.09, 0.19, 0.14), wallLit: rgb(0.76, 0.90, 0.72),
                           woodTint: (0.020, 0.045, 0.026),
@@ -64,6 +66,22 @@ extension PlaceholderPlates {
                 : Palette(wallMid: rgb(0.75, 0.82, 0.73), wallDark: rgb(0.48, 0.56, 0.48), wallLit: rgb(0.94, 0.98, 0.89),
                           woodTint: (0.045, 0.085, 0.050),
                           cream: rgb(0.93, 0.94, 0.89), creamShade: rgb(0.70, 0.74, 0.67))
+        case .wine:
+            return night
+                ? Palette(wallMid: rgb(0.56, 0.24, 0.30), wallDark: rgb(0.17, 0.05, 0.08), wallLit: rgb(0.92, 0.64, 0.64),
+                          woodTint: (0.032, 0.006, 0.011),
+                          cream: rgb(0.91, 0.84, 0.82), creamShade: rgb(0.64, 0.52, 0.52))
+                : Palette(wallMid: rgb(0.78, 0.62, 0.64), wallDark: rgb(0.50, 0.33, 0.36), wallLit: rgb(0.96, 0.86, 0.86),
+                          woodTint: (0.080, 0.016, 0.026),
+                          cream: rgb(0.95, 0.91, 0.90), creamShade: rgb(0.74, 0.65, 0.65))
+        case .gray:
+            return night
+                ? Palette(wallMid: rgb(0.42, 0.44, 0.47), wallDark: rgb(0.10, 0.11, 0.12), wallLit: rgb(0.80, 0.82, 0.86),
+                          woodTint: (0.020, 0.021, 0.023),
+                          cream: rgb(0.90, 0.90, 0.89), creamShade: rgb(0.64, 0.65, 0.66))
+                : Palette(wallMid: rgb(0.82, 0.83, 0.84), wallDark: rgb(0.56, 0.57, 0.59), wallLit: rgb(0.97, 0.97, 0.98),
+                          woodTint: (0.060, 0.061, 0.065),
+                          cream: rgb(0.94, 0.94, 0.93), creamShade: rgb(0.72, 0.72, 0.72))
         }
         return night
             ? Palette(wallMid: rgb(0.93, 0.68, 0.50), wallDark: rgb(0.44, 0.27, 0.16), wallLit: rgb(1.0, 0.82, 0.62),
@@ -78,8 +96,10 @@ extension PlaceholderPlates {
         NSColor(srgbRed: r, green: g, blue: b, alpha: a)
     }
 
-    /// The warm colour, or its green-theme counterpart.
-    private static func warm(_ w: NSColor, _ green: NSColor) -> NSColor { SceneTheme.green ? green : w }
+    /// A colour per theme.
+    private static func tone(_ warm: NSColor, _ green: NSColor, _ wine: NSColor, _ gray: NSColor) -> NSColor {
+        SceneTheme.pick(warm, green: green, wine: wine, gray: gray)
+    }
 
     // MARK: - Background
 
@@ -104,8 +124,8 @@ extension PlaceholderPlates {
                 // Warm light from a source off to the left, raking across the lower wall.
                 ellipseGlow(ctx, center: CGPoint(x: 60, y: 470), rx: 620, ry: 380, color: pal.wallLit, alpha: 0.85, mode: .screen)
                 // Lamp halo.
-                ellipseGlow(ctx, center: bulb, rx: 560, ry: 520, color: warm(rgb(1, 0.72, 0.42), rgb(0.92, 0.95, 0.66)), alpha: 0.75, mode: .screen)
-                ellipseGlow(ctx, center: bulb, rx: 220, ry: 220, color: warm(rgb(1, 0.86, 0.62), rgb(1, 0.98, 0.80)), alpha: 0.6, mode: .screen)
+                ellipseGlow(ctx, center: bulb, rx: 560, ry: 520, color: tone(rgb(1, 0.72, 0.42), rgb(0.92, 0.95, 0.66), rgb(1, 0.70, 0.64), rgb(0.95, 0.93, 0.86)), alpha: 0.75, mode: .screen)
+                ellipseGlow(ctx, center: bulb, rx: 220, ry: 220, color: tone(rgb(1, 0.86, 0.62), rgb(1, 0.98, 0.80), rgb(1, 0.86, 0.80), rgb(1, 0.98, 0.94)), alpha: 0.6, mode: .screen)
             } else {
                 ellipseGlow(ctx, center: CGPoint(x: 300, y: 300), rx: 900, ry: 520, color: pal.wallLit, alpha: 0.7, mode: .screen)
             }
@@ -129,11 +149,11 @@ extension PlaceholderPlates {
             ctx.fill(CGRect(x: 0, y: deskLine, width: W, height: 2))
             if night {
                 // Light from the left spilling onto the desk.
-                ellipseGlow(ctx, center: CGPoint(x: 20, y: 640), rx: 420, ry: 150, color: warm(rgb(1, 0.62, 0.32), rgb(0.70, 0.88, 0.55)), alpha: 0.5, mode: .screen)
+                ellipseGlow(ctx, center: CGPoint(x: 20, y: 640), rx: 420, ry: 150, color: tone(rgb(1, 0.62, 0.32), rgb(0.70, 0.88, 0.55), rgb(0.95, 0.52, 0.52), rgb(0.80, 0.82, 0.86)), alpha: 0.5, mode: .screen)
                 // Lamp pool + its reflection in the varnish.
-                ellipseGlow(ctx, center: CGPoint(x: lampX, y: 640), rx: 700, ry: 190, color: warm(rgb(1, 0.6, 0.28), rgb(0.80, 0.90, 0.52)), alpha: 0.55, mode: .screen)
-                ellipseGlow(ctx, center: CGPoint(x: lampX - 10, y: 720), rx: 70, ry: 190, color: warm(rgb(1, 0.78, 0.5), rgb(0.95, 0.98, 0.72)), alpha: 0.30, mode: .screen)
-                ellipseGlow(ctx, center: CGPoint(x: 820, y: 760), rx: 900, ry: 260, color: warm(rgb(1, 0.55, 0.25), rgb(0.62, 0.84, 0.50)), alpha: 0.22, mode: .screen)
+                ellipseGlow(ctx, center: CGPoint(x: lampX, y: 640), rx: 700, ry: 190, color: tone(rgb(1, 0.6, 0.28), rgb(0.80, 0.90, 0.52), rgb(1, 0.58, 0.52), rgb(0.90, 0.88, 0.80)), alpha: 0.55, mode: .screen)
+                ellipseGlow(ctx, center: CGPoint(x: lampX - 10, y: 720), rx: 70, ry: 190, color: tone(rgb(1, 0.78, 0.5), rgb(0.95, 0.98, 0.72), rgb(1, 0.78, 0.72), rgb(0.96, 0.95, 0.90)), alpha: 0.30, mode: .screen)
+                ellipseGlow(ctx, center: CGPoint(x: 820, y: 760), rx: 900, ry: 260, color: tone(rgb(1, 0.55, 0.25), rgb(0.62, 0.84, 0.50), rgb(0.85, 0.40, 0.44), rgb(0.70, 0.72, 0.76)), alpha: 0.22, mode: .screen)
             } else {
                 ellipseGlow(ctx, center: CGPoint(x: 600, y: 700), rx: 1100, ry: 260, color: rgb(1, 0.95, 0.85), alpha: 0.35, mode: .screen)
             }
@@ -422,8 +442,8 @@ extension PlaceholderPlates {
     private static func woodFill(_ ctx: CGContext, path: CGPath, dark: Bool, night: Bool, lit: CGFloat) {
         ctx.saveGState()
         ctx.addPath(path); ctx.clip()
-        let base = SceneTheme.green ? (night ? rgb(0.17, 0.29, 0.20) : rgb(0.24, 0.36, 0.25))
-                                    : (night ? rgb(0.46, 0.27, 0.13) : rgb(0.55, 0.36, 0.20))
+        let base = night ? tone(rgb(0.46, 0.27, 0.13), rgb(0.17, 0.29, 0.20), rgb(0.32, 0.10, 0.14), rgb(0.22, 0.22, 0.23))
+                         : tone(rgb(0.55, 0.36, 0.20), rgb(0.24, 0.36, 0.25), rgb(0.42, 0.17, 0.21), rgb(0.36, 0.36, 0.37))
         ctx.setFillColor((dark ? base.blended(withFraction: 0.35, of: .black)! : base).cgColor)
         ctx.fill(path.boundingBox)
         if let tex = woodSwatch(dark: dark) {
@@ -662,7 +682,7 @@ extension PlaceholderPlates {
             if night {
                 ctx.saveGState(); ctx.clip(to: r)
                 let g = CGGradient(colorsSpace: Raster.sRGB, colors: [rgb(1, 1, 1).cgColor, rgb(1, 0.95, 0.9).cgColor,
-                                                                    warm(rgb(0.70, 0.58, 0.50), rgb(0.52, 0.64, 0.56)).cgColor] as CFArray,
+                                                                    tone(rgb(0.70, 0.58, 0.50), rgb(0.52, 0.64, 0.56), rgb(0.62, 0.46, 0.50), rgb(0.58, 0.59, 0.62)).cgColor] as CFArray,
                                    locations: [0, 0.55, 1])!
                 ctx.translateBy(x: 470, y: 330); ctx.scaleBy(x: 1, y: 0.62)
                 ctx.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 700,
