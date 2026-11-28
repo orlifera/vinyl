@@ -199,11 +199,28 @@ final class Spotify {
     static Bitmap downloadImage(String url) throws IOException {
         HttpURLConnection c = open(url);
         if (c.getResponseCode() != 200) throw new IOException("art HTTP " + c.getResponseCode());
+        byte[] data;
         try (InputStream in = c.getInputStream()) {
-            Bitmap b = BitmapFactory.decodeStream(in);
-            if (b == null) throw new IOException("couldn't decode art");
-            return b;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > 8_000_000) throw new IOException("art too large");
+            }
+            data = out.toByteArray();
         }
+        // Check the dimensions first; downsample anything bigger than ~1200 px.
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException("couldn't decode art");
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = 1;
+        while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 1200) o.inSampleSize *= 2;
+        Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (b == null) throw new IOException("couldn't decode art");
+        return b;
     }
 
     // MARK: - Helpers

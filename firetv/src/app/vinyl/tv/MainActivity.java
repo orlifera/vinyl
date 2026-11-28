@@ -439,6 +439,16 @@ public final class MainActivity extends Activity implements LoginServer.Listener
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
+            try {
+                pollOnce();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "poll", e);   // bad data from a speaker or a server: try again next time
+                Handler h = bg;
+                if (h != null) h.postDelayed(this, 6000);
+            }
+        }
+
+        private void pollOnce() {
             // Spotify (if connected) knows what plays on the account anywhere; the soundbar
             // knows what it's playing over AirPlay (e.g. Apple Music from an iPhone).
             Spotify.NowPlaying sp = null;

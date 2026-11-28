@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Lyrics {
     private static final String TAG = "VinylLyrics";
-    private static final Pattern LINE = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\](.*)");
+    private static final Pattern LINE = Pattern.compile("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?\\](.*)");
 
     static final class Line {
         final long atMs;
@@ -52,6 +52,9 @@ final class Lyrics {
         } catch (IOException | org.json.JSONException e) {
             Log.w(TAG, "lyrics: " + e.getMessage());
             return null;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "bad lyrics data", e);
+            lines = java.util.Collections.emptyList();
         }
         synchronized (cache) { cache.put(np.trackKey, lines); }
         return lines;
@@ -90,7 +93,7 @@ final class Lyrics {
         if (lrc == null) return out;
         for (String raw : lrc.split("\n")) {
             Matcher m = LINE.matcher(raw.trim());
-            if (!m.matches()) continue;
+            if (!m.matches()) continue;   // digit counts are capped, so the parses below can't overflow
             long ms = Long.parseLong(m.group(1)) * 60_000 + Long.parseLong(m.group(2)) * 1000;
             if (m.group(3) != null) {
                 String f = m.group(3);

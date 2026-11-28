@@ -40,7 +40,11 @@ final class History {
         File f = new File(dir, id + ".jpg");
         try {
             if (!f.exists()) {
-                Bitmap small = Bitmap.createScaledBitmap(art, COVER_PX, COVER_PX * art.getHeight() / Math.max(1, art.getWidth()), true);
+                // Center-crop to a square: covers are square, and odd shapes can't blow up the size.
+                int side = Math.min(art.getWidth(), art.getHeight());
+                if (side < 16) return;
+                Bitmap square = Bitmap.createBitmap(art, (art.getWidth() - side) / 2, (art.getHeight() - side) / 2, side, side);
+                Bitmap small = Bitmap.createScaledBitmap(square, COVER_PX, COVER_PX, true);
                 try (FileOutputStream out = new FileOutputStream(f)) { small.compress(Bitmap.CompressFormat.JPEG, 88, out); }
             }
             JSONArray old = list();
@@ -61,7 +65,7 @@ final class History {
                 if (!kept) new File(dir, oid + ".jpg").delete();
             }
             prefs.edit().putString("albums", now.toString()).apply();
-        } catch (IOException | JSONException e) {
+        } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) {
             Log.w(TAG, "history", e);
         }
     }
