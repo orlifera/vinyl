@@ -36,7 +36,7 @@ final class SettingsPanel extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(dp(36), dp(28), dp(36), dp(24));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.argb(238, 23, 19, 15));
+        bg.setColor(Color.argb(238, 13, 24, 18));
         bg.setCornerRadius(dp(20));
         setBackground(bg);
 
@@ -48,7 +48,7 @@ final class SettingsPanel extends LinearLayout {
         LayoutParams lp = new LayoutParams(dp(560), -2);
         lp.setMargins(0, dp(16), 0, dp(14));
         addView(list, lp);
-        hint = text(13, Color.argb(150, 243, 234, 219), false);
+        hint = text(13, Color.argb(150, 228, 240, 226), false);
         hint.setText("▲ ▼ choose   ·   ◀ ▶ or OK change   ·   Back close");
         addView(hint, new LayoutParams(-2, -2));
     }
@@ -81,11 +81,11 @@ final class SettingsPanel extends LinearLayout {
             boolean f = i == focus;
             GradientDrawable d = new GradientDrawable();
             d.setCornerRadius(dp(10));
-            d.setColor(f ? Color.argb(70, 255, 236, 200) : Color.TRANSPARENT);
+            d.setColor(f ? Color.argb(70, 190, 235, 190) : Color.TRANSPARENT);
             ((LinearLayout) tv[0].getParent()).setBackground(d);
-            int c = f ? Color.WHITE : Color.argb(200, 243, 234, 219);
+            int c = f ? Color.WHITE : Color.argb(200, 228, 240, 226);
             tv[0].setTextColor(c);
-            tv[1].setTextColor(f ? Color.rgb(255, 214, 150) : c);
+            tv[1].setTextColor(f ? Color.rgb(170, 228, 160) : c);
         }
     }
 

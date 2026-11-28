@@ -25,6 +25,21 @@ struct ScenePlates {
     var isPhoto = false
 }
 
+/// Colour theme for the drawn scenes. Warm is the Mac default; green is offered on the TV
+/// (set by VINYL_THEME=green when exporting).
+enum SceneTheme {
+    static var green = false
+
+    /// The light colour multiplied into album art, per scene, for the green theme.
+    static func greenTint(_ id: SceneID) -> String? {
+        switch id {
+        case .listeningRoom: return "#F1F9EB"
+        case .afterHours: return "#E2F2CF"
+        case .turntable: return nil
+        }
+    }
+}
+
 enum PlaceholderPlates {
     /// Only the current scene's plates are kept (they're large).
     private static var cache: (id: SceneID, plates: ScenePlates)?
@@ -76,7 +91,9 @@ enum PlaceholderPlates {
     private static var stackPlaceholders: [CGImage] = []
     static func stackPlaceholder(_ i: Int) -> CGImage {
         if stackPlaceholders.isEmpty {
-            let tones: [(Float, Float, Float)] = [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)]
+            let tones: [(Float, Float, Float)] = SceneTheme.green
+                ? [(0.44, 0.56, 0.42), (0.16, 0.26, 0.22), (0.70, 0.76, 0.66), (0.26, 0.40, 0.30)]
+                : [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)]
             stackPlaceholders = tones.map { t in
                 Raster.pixels(width: 256, height: 256) { x, y in
                     let g = Noise.value(Float(x) * 0.5, Float(y) * 0.5) * 0.03
@@ -147,7 +164,8 @@ enum PlaceholderPlates {
             // Big soft falloff so the table isn't flat.
             let nx = px / Float(plateW) - 0.55, ny = py / Float(plateH) - 0.45
             shade *= 1 - 0.25 * (nx * nx + ny * ny)
-            return (0.80 * shade, 0.56 * shade, 0.31 * shade, 1)
+            return SceneTheme.green ? (0.44 * shade, 0.58 * shade, 0.45 * shade, 1)   // green-painted planks
+                                    : (0.80 * shade, 0.56 * shade, 0.31 * shade, 1)
         }
     }
 
@@ -604,7 +622,11 @@ extension PlaceholderPlates {
             if let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: sd.appendingPathComponent("plates.json"))
             }
-            if let data = try? JSONEncoder().encode(config) {
+            var tvConfig = config
+            if SceneTheme.green, let t = tvConfig.tint, let g = SceneTheme.greenTint(id) {
+                tvConfig.tint = TintConfig(color: g, amount: t.amount)
+            }
+            if let data = try? JSONEncoder().encode(tvConfig) {
                 try? data.write(to: sd.appendingPathComponent("scene.json"))
             }
         }

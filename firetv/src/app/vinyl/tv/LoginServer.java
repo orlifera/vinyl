@@ -146,8 +146,8 @@ final class LoginServer {
         String html = "<!doctype html><html><head><meta charset=utf-8>"
                 + "<meta name=viewport content='width=device-width,initial-scale=1'><title>Vinyl · " + esc(title) + "</title>"
                 + "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;"
-                + "background:#17130f;color:#f3eadb;text-align:center;font:17px/1.5 -apple-system,system-ui,sans-serif}"
-                + "h1{font-size:22px;font-weight:600;margin:0 0 8px}p{margin:0;color:#c9bba6;max-width:32ch}</style></head>"
+                + "background:#0d1812;color:#e4f0e2;text-align:center;font:17px/1.5 -apple-system,system-ui,sans-serif}"
+                + "h1{font-size:22px;font-weight:600;margin:0 0 8px}p{margin:0;color:#b4c8b2;max-width:32ch}</style></head>"
                 + "<body><main><h1>" + esc(title) + "</h1><p>" + esc(text) + "</p></main></body></html>";
         byte[] body = html.getBytes(StandardCharsets.UTF_8);
         out.write(("HTTP/1.1 " + status + (status == 200 ? " OK" : status == 302 ? " Found" : " Error")

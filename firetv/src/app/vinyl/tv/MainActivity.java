@@ -185,7 +185,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         caption = new LinearLayout(this);
         caption.setOrientation(LinearLayout.VERTICAL);
         captionTitle = text(30, Color.WHITE, true);
-        captionDetail = text(19, Color.argb(220, 243, 234, 219), false);
+        captionDetail = text(19, Color.argb(220, 228, 240, 226), false);
         progress = new ProgressLine(this);
         caption.addView(captionTitle, wrap());
         caption.addView(captionDetail, wrap());
@@ -202,7 +202,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         lyricBox.setOrientation(LinearLayout.VERTICAL);
         lyricBox.setGravity(Gravity.END);
         lyricNow = text(26, Color.WHITE, true);
-        lyricNext = text(19, Color.argb(150, 243, 234, 219), false);
+        lyricNext = text(19, Color.argb(150, 228, 240, 226), false);
         for (TextView t : new TextView[]{lyricNow, lyricNext}) {
             t.setGravity(Gravity.END);
             t.setMaxWidth(dp(430));
@@ -236,17 +236,17 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setPadding(dp(40), dp(32), dp(40), dp(32));
         GradientDrawable bgd = new GradientDrawable();
-        bgd.setColor(Color.argb(235, 23, 19, 15));
+        bgd.setColor(Color.argb(235, 13, 24, 18));
         bgd.setCornerRadius(dp(20));
         panel.setBackground(bgd);
         panelTitle = text(26, Color.WHITE, true);
         panelTitle.setGravity(Gravity.CENTER);
         qrView = new ImageView(this);
         qrView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        panelText = text(17, Color.argb(230, 243, 234, 219), false);
+        panelText = text(17, Color.argb(230, 228, 240, 226), false);
         panelText.setGravity(Gravity.CENTER);
         panelText.setMaxWidth(dp(380));
-        panelHint = text(13, Color.argb(150, 243, 234, 219), false);
+        panelHint = text(13, Color.argb(150, 228, 240, 226), false);
         panelHint.setGravity(Gravity.CENTER);
         panel.addView(panelTitle, wrap());
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(dp(240), dp(240));
@@ -283,7 +283,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         ProgressLine(android.content.Context c) {
             super(c);
             track.setColor(Color.argb(70, 255, 255, 255));
-            fill.setColor(Color.argb(230, 255, 236, 205));
+            fill.setColor(Color.argb(230, 214, 240, 200));
         }
 
         void set(float f) {
@@ -306,7 +306,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
 
     private void loadScene(boolean announce) {
         try {
-            sceneView.setScene(new Scene(getAssets(), Scene.IDS[sceneIndex]));
+            sceneView.setScene(new Scene(getAssets(), settings.sceneRoot(), Scene.IDS[sceneIndex]));
         } catch (IOException e) {
             Log.e(TAG, "scene", e);
         }
@@ -330,6 +330,10 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         List<SettingsPanel.Row> rows = new ArrayList<>();
         rows.add(row("Scene", () -> Scene.NAMES[sceneIndex], dir -> {
             sceneIndex = (sceneIndex + (dir < 0 ? Scene.IDS.length - 1 : 1)) % Scene.IDS.length;
+            loadScene(false);
+        }));
+        rows.add(row("Colours", () -> settings.green() ? "Green" : "Warm", dir -> {
+            settings.setGreen(!settings.green());
             loadScene(false);
         }));
         rows.add(toggle("Turn the TV on when music starts", Settings.WAKE_TV));

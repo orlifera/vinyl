@@ -61,7 +61,7 @@ final class WallView extends View {
     @Override
     protected void onDraw(Canvas c) {
         int W = getWidth(), H = getHeight();
-        c.drawColor(Color.rgb(16, 13, 11));
+        c.drawColor(Color.rgb(10, 17, 13));
         if (covers.isEmpty()) return;
         long now = SystemClock.uptimeMillis();
         float t = (now - start) / 1000f;

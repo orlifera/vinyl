@@ -28,9 +28,11 @@ CLIENT_ID="${SPOTIFY_CLIENT_ID:-}"
 rm -rf "$OUT" && mkdir -p "$OUT"/{assets,gen,classes,dex,res-gen/values}
 
 echo "==> Scene art (from the Mac app)"
-[[ -x build/Vinyl.app/Contents/MacOS/Vinyl ]] || scripts/build-app.sh
+[[ -x build/Vinyl.app/Contents/MacOS/Vinyl && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/DeskPlates.swift \
+   && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/PlaceholderPlates.swift ]] || scripts/build-app.sh
 VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes" build/Vinyl.app/Contents/MacOS/Vinyl
-[[ -f "$OUT/assets/scenes/record.png" ]] || { echo "scene export failed" >&2; exit 1; }
+VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes-green" VINYL_THEME=green build/Vinyl.app/Contents/MacOS/Vinyl
+[[ -f "$OUT/assets/scenes/record.png" && -f "$OUT/assets/scenes-green/record.png" ]] || { echo "scene export failed" >&2; exit 1; }
 
 cat > "$OUT/res-gen/values/config.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>

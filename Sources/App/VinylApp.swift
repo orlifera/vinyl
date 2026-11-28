@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Build step for the Fire TV app: write the scenes' static art, then quit.
         if let dir = ProcessInfo.processInfo.environment["VINYL_EXPORT_TV"] {
+            SceneTheme.green = ProcessInfo.processInfo.environment["VINYL_THEME"] == "green"
             PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir))
             exit(0)
         }

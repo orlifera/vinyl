@@ -64,10 +64,11 @@ final class Scene {
         return 0;
     }
 
-    Scene(AssetManager assets, String id) throws IOException {
+    /** `root`: "scenes" (warm) or "scenes-green". */
+    Scene(AssetManager assets, String root, String id) throws IOException {
         this.id = id;
         try {
-            String dir = "scenes/" + id + "/";
+            String dir = root + "/" + id + "/";
             JSONObject cfg = new JSONObject(readText(assets, dir + "scene.json"));
             JSONObject plates = new JSONObject(readText(assets, dir + "plates.json"));
 
@@ -106,10 +107,10 @@ final class Scene {
         } catch (org.json.JSONException e) {
             throw new IOException("bad scene " + id, e);
         }
-        recordTexture = bitmap(assets, "scenes/record.png");
-        placeholderLabel = bitmap(assets, "scenes/label.png");
-        placeholderSleeve = bitmap(assets, "scenes/sleeve.png");
-        for (int i = 0; i < 4; i++) stackPlaceholders[i] = bitmap(assets, "scenes/stack" + i + ".png");
+        recordTexture = bitmap(assets, root + "/record.png");
+        placeholderLabel = bitmap(assets, root + "/label.png");
+        placeholderSleeve = bitmap(assets, root + "/sleeve.png");
+        for (int i = 0; i < 4; i++) stackPlaceholders[i] = bitmap(assets, root + "/stack" + i + ".png");
     }
 
     boolean isPerspective() { return squash < 0.995f; }
