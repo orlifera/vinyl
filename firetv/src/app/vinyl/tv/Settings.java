@@ -8,7 +8,7 @@ import java.util.Calendar;
 /** Preferences, shared by the activity and WatchService. Changed from the ☰ settings panel. */
 final class Settings {
     static final String WAKE_TV = "wakeTv", QUIET_HOURS = "quietHours", SUBTITLE = "subtitle",
-            PROGRESS = "progress", LYRICS = "lyrics", WALL = "wall";
+            PROGRESS = "progress", LYRICS = "lyrics", WALL = "wall", PAINTINGS = "paintings";
     /** No waking the TV between these hours (when QUIET_HOURS is on). */
     static final int QUIET_FROM = 23, QUIET_TO = 8;
 

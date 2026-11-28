@@ -41,10 +41,52 @@ extension PlaceholderPlates {
         let lip = PlateImage(image: standLip(frame: lipFrame, night: night), frame: normalized(lipFrame))
 
         let lighting = PlateImage(image: lightingOverlay(night: night), frame: full)
-        return ScenePlates(background: background, plinth: plinth, foregrounds: [arm, lip],
-                           lighting: lighting, recordTexture: sharedRecordTexture,
-                           placeholderLabel: sharedLabel, placeholderSleeve: sharedSleeve,
-                           lightingFilter: "CIMultiplyBlendMode")
+        var plates = ScenePlates(background: background, plinth: plinth, foregrounds: [arm, lip],
+                                 lighting: lighting, recordTexture: sharedRecordTexture,
+                                 placeholderLabel: sharedLabel, placeholderSleeve: sharedSleeve,
+                                 lightingFilter: "CIMultiplyBlendMode")
+        if SceneStyle.detailed {
+            // The TV draws the moving arm itself (in 3D, at any angle); export its geometry.
+            let g = armGeometry
+            func n(_ p: CGPoint) -> [Double] { [Double(p.x / plateW), Double(p.y / plateH)] }
+            plates.tvInfo = [
+                "arm": ["ground": n(armGround), "pivotHeight": Double(armPivotHeight), "recordHeight": Double(armRecordHeight),
+                        "squash": Double(g.squash), "length": Double(g.length), "angle0": Double(g.angle0),
+                        "rest": Double(armRestAngle)],
+                "volume": ["from": n(volumeFrom), "to": n(volumeTo)],
+                "wallArt": ["box": [Double(wallArtBox.minX / plateW), Double(wallArtBox.minY / plateH),
+                                    Double(wallArtBox.width / plateW), Double(wallArtBox.height / plateH)]],
+            ]
+        }
+        return plates
+    }
+
+    // MARK: - TV geometry (detailed style)
+
+    private static let armPivot = CGPoint(x: 1170, y: 552)
+    private static let armHead = CGPoint(x: 978, y: 652)        // headshell as drawn (on the record)
+    // The arm in 3D: the deck point under the pivot, the pivot's height, and the record's surface
+    // height (the stylus rests on it). Heights are in plate points, straight up on screen.
+    private static let armGround = CGPoint(x: 1170, y: 604)
+    private static let armPivotHeight: CGFloat = 52, armRecordHeight: CGFloat = 24
+    private static let armRestAngle: CGFloat = 85 * .pi / 180   // in the deck's plane, 0 = pointing right
+    private static let volumeFrom = CGPoint(x: 1058, y: 729), volumeTo = CGPoint(x: 1160, y: 729)
+    /// Where the TV hangs the painting (it sizes the frame to each painting inside this box).
+    private static let wallArtBox = CGRect(x: 640, y: 80, width: 640, height: 420)
+
+    /// The arm in the deck's plane (the view squashes depth by platterRY/platterRX): its length
+    /// from pivot to stylus, and its angle as drawn on the record.
+    private static var armGeometry: (squash: CGFloat, length: CGFloat, angle0: CGFloat) {
+        let s = platterRY / platterRX
+        let dx = armHead.x - armGround.x, dy = (armHead.y + armRecordHeight - armGround.y) / s
+        return (s, hypot(dx, dy), atan2(dy, dx))
+    }
+
+    /// Deck point (screen) a fraction `f` along the arm at deck-plane angle `a`, and the arm's height there.
+    private static func alongArm(_ f: CGFloat, angle a: CGFloat) -> (ground: CGPoint, height: CGFloat) {
+        let g = armGeometry
+        let p = CGPoint(x: armGround.x + f * g.length * cos(a), y: armGround.y + f * g.length * sin(a) * g.squash)
+        return (p, armPivotHeight * (1 - f) + (armRecordHeight + 3) * f)
     }
 
     // MARK: - Palette
@@ -136,8 +178,11 @@ extension PlaceholderPlates {
             ctx.restoreGState()
 
             // Wall art.
+            // (On the TV the wall art is a painting slideshow, drawn by the app.)
             let frame = CGRect(x: 918, y: -40, width: 463, height: 277)
-            if night { backlitFloral(ctx, frame: frame) } else { mapPrint(ctx, frame: frame) }
+            if !SceneStyle.detailed {
+                if night { backlitFloral(ctx, frame: frame) } else { mapPrint(ctx, frame: frame) }
+            }
 
             // Desk.
             ctx.saveGState()
@@ -576,9 +621,10 @@ extension PlaceholderPlates {
             ctx.setFillColor(rgb(0.10, 0.10, 0.11).cgColor)
             ctx.fillEllipse(in: ell(platterC, platterRX, platterRY))
 
+            if !SceneStyle.detailed {
             // Controls, front right.
             ctx.setFillColor(rgb(0.08, 0.07, 0.07).cgColor)
-            ctx.fillEllipse(in: ell(CGPoint(x: 1148, y: 722), 5, 2.6))
+            if !SceneStyle.detailed { ctx.fillEllipse(in: ell(CGPoint(x: 1148, y: 722), 5, 2.6)) }
             let knob = CGPoint(x: 1192, y: 712)
             let knobBody = quadPath(CGPoint(x: knob.x - 13, y: knob.y - 14), CGPoint(x: knob.x + 13, y: knob.y - 14),
                                     CGPoint(x: knob.x + 13, y: knob.y), CGPoint(x: knob.x - 13, y: knob.y))
@@ -593,13 +639,14 @@ extension PlaceholderPlates {
             ctx.restoreGState()
             ctx.setFillColor(rgb(0.95, 0.84, 0.6).cgColor)
             ctx.fillEllipse(in: ell(CGPoint(x: knob.x, y: knob.y - 14), 13, 5))
+            }
             if SceneStyle.detailed { turntableDetails(ctx, night: night) }
         }
     }
 
     /// Tonearm: black post, silver pivot and counterweight, straight arm, headshell on the record.
     private static func tonearm(frame: CGRect) -> CGImage {
-        if SceneStyle.detailed { return detailedTonearm(frame: frame) }
+        if SceneStyle.detailed { return detailedTonearm(frame: frame, part: .base) }
         return Raster.image(size: frame.size, scale: 2) { ctx in
             ctx.translateBy(x: -frame.minX, y: -frame.minY)
             let post = CGPoint(x: 1170, y: 600)
@@ -746,21 +793,17 @@ extension PlaceholderPlates {
         ellipseGlow(ctx, center: led, rx: 9, ry: 6, color: rgb(0.45, 1, 0.55), alpha: night ? 0.7 : 0.45)
         ctx.setFillColor(rgb(0.6, 1, 0.65).cgColor); ctx.fillEllipse(in: ell(led, 2.2, 1.5))
 
-        // Pitch slider along the right edge, with tick marks and a silver fader cap.
-        let sTop = CGPoint(x: 1222, y: 636), sBot = CGPoint(x: 1229, y: 712)
+        // Volume fader along the front: track and ticks only; the TV draws the cap at the real volume.
         ctx.setStrokeColor(rgb(0.05, 0.05, 0.06, 0.9).cgColor); ctx.setLineWidth(3.2); ctx.setLineCap(.round)
-        ctx.move(to: sTop); ctx.addLine(to: sBot); ctx.strokePath()
-        ctx.setStrokeColor(rgb(1, 1, 1, 0.25).cgColor); ctx.setLineWidth(0.7)
-        ctx.move(to: CGPoint(x: sTop.x + 1.8, y: sTop.y)); ctx.addLine(to: CGPoint(x: sBot.x + 1.8, y: sBot.y)); ctx.strokePath()
-        for k in 0...8 {
-            let t = CGFloat(k) / 8
-            let p = CGPoint(x: sTop.x + (sBot.x - sTop.x) * t, y: sTop.y + (sBot.y - sTop.y) * t)
-            ctx.setStrokeColor(rgb(0.2, 0.2, 0.2, k == 4 ? 0.8 : 0.45).cgColor); ctx.setLineWidth(0.8)
-            ctx.move(to: CGPoint(x: p.x - (k == 4 ? 12 : 9), y: p.y)); ctx.addLine(to: CGPoint(x: p.x - 4, y: p.y)); ctx.strokePath()
+        ctx.move(to: volumeFrom); ctx.addLine(to: volumeTo); ctx.strokePath()
+        ctx.setStrokeColor(rgb(1, 1, 1, 0.3).cgColor); ctx.setLineWidth(0.7)
+        ctx.move(to: CGPoint(x: volumeFrom.x, y: volumeFrom.y + 1.9)); ctx.addLine(to: CGPoint(x: volumeTo.x, y: volumeTo.y + 1.9)); ctx.strokePath()
+        for k in 0...10 {
+            let x = volumeFrom.x + (volumeTo.x - volumeFrom.x) * CGFloat(k) / 10
+            ctx.setStrokeColor(rgb(0.2, 0.2, 0.2, k % 5 == 0 ? 0.8 : 0.45).cgColor); ctx.setLineWidth(0.8)
+            ctx.move(to: CGPoint(x: x, y: volumeFrom.y - (k % 5 == 0 ? 8 : 6))); ctx.addLine(to: CGPoint(x: x, y: volumeFrom.y - 3.5)); ctx.strokePath()
         }
-        let cap = CGPoint(x: (sTop.x + sBot.x) / 2, y: (sTop.y + sBot.y) / 2 + 3)
-        button(ctx, center: cap, w: 16, d: 7, h: 4, top: rgb(0.88, 0.88, 0.9), front: rgb(0.5, 0.5, 0.52))
-        ctx.setFillColor(rgb(0.1, 0.1, 0.1, 0.8).cgColor); ctx.fill(CGRect(x: cap.x - 7, y: cap.y - 0.4, width: 14, height: 0.8))
+        label("VOLUME", at: CGPoint(x: (volumeFrom.x + volumeTo.x) / 2, y: volumeFrom.y - 13), size: 4.6, color: rgb(0.25, 0.25, 0.25, 0.8))
 
         // Dust-cover hinges on the back edge, behind the platter.
         ctx.saveGState()
@@ -792,12 +835,15 @@ extension PlaceholderPlates {
 
     /// Detailed tonearm: base plate, gimbal pivot, ridged counterweight, anti-skate dial,
     /// S-shaped arm, headshell with finger lift and cartridge, arm rest and lift lever.
-    private static func detailedTonearm(frame: CGRect) -> CGImage {
+    enum ArmPart { case all, base, arm }
+
+    private static func detailedTonearm(frame: CGRect, part: ArmPart = .all) -> CGImage {
         Raster.image(size: frame.size, scale: 2) { ctx in
             ctx.translateBy(x: -frame.minX, y: -frame.minY)
             let post = CGPoint(x: 1170, y: 604)
-            let pivot = CGPoint(x: 1170, y: 552)
-            let head = CGPoint(x: 978, y: 652)
+            let pivot = armPivot
+            let head = armHead
+            let base = part != .arm, moving = part != .base
             let chrome = [rgb(0.55, 0.55, 0.57), rgb(1, 1, 1), rgb(0.72, 0.72, 0.74), rgb(0.92, 0.92, 0.93), rgb(0.42, 0.42, 0.44)]
             func cylinder(_ c: CGPoint, rx: CGFloat, ry: CGFloat, h: CGFloat, colors: [NSColor], top: NSColor, shadow: Bool = false) {
                 let body = CGMutablePath()
@@ -813,12 +859,14 @@ extension PlaceholderPlates {
                 ctx.setFillColor(top.cgColor); ctx.fillEllipse(in: ell(CGPoint(x: c.x, y: c.y - h), rx, ry))
             }
 
-            // Arm rest: a post with a cradle, front right.
-            let rest = CGPoint(x: 1214, y: 640)
-            cylinder(rest, rx: 3.5, ry: 1.6, h: 20, colors: [rgb(0.1, 0.1, 0.1), rgb(0.35, 0.35, 0.36), rgb(0.08, 0.08, 0.08)],
+            if base {
+            // Arm rest: a post whose cradle sits right under the arm in its rest position.
+            let at = alongArm(0.8, angle: armRestAngle)
+            let h = at.height - 3
+            cylinder(at.ground, rx: 3.5, ry: 1.6, h: h, colors: [rgb(0.1, 0.1, 0.1), rgb(0.35, 0.35, 0.36), rgb(0.08, 0.08, 0.08)],
                      top: rgb(0.3, 0.3, 0.3), shadow: true)
             ctx.setStrokeColor(rgb(0.12, 0.12, 0.13).cgColor); ctx.setLineWidth(2.5)
-            ctx.addArc(center: CGPoint(x: rest.x, y: rest.y - 22), radius: 6, startAngle: 0.2, endAngle: .pi - 0.2, clockwise: false)
+            ctx.addArc(center: CGPoint(x: at.ground.x, y: at.ground.y - h - 2), radius: 6, startAngle: 0.2, endAngle: .pi - 0.2, clockwise: false)
             ctx.strokePath()
 
             // Lift lever: a short arm with a knob, beside the post.
@@ -846,6 +894,9 @@ extension PlaceholderPlates {
             ctx.setStrokeColor(rgb(0.95, 0.95, 0.95).cgColor); ctx.setLineWidth(0.9)
             ctx.move(to: CGPoint(x: dial.x, y: dial.y - 6)); ctx.addLine(to: CGPoint(x: dial.x + 6, y: dial.y - 8)); ctx.strokePath()
 
+            }
+
+            guard moving else { return }
             // Arm shadow on the plinth and record.
             ctx.saveGState()
             ctx.setStrokeColor(rgb(0, 0, 0, 0.26).cgColor); ctx.setLineWidth(6); ctx.setLineCap(.round)

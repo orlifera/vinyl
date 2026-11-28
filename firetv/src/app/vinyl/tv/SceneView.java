@@ -43,6 +43,21 @@ final class SceneView extends View {
     // Baked layers (plate resolution) and screen overlay (view resolution).
     private Bitmap under, mid, label, sheen, overlay;
     private RectF midRect = new RectF();          // where `mid` sits on the plate
+    // Tonearm: current deck-plane angle, and an animated move (lift, swing, set down).
+    private float armAngle = Float.NaN, armTarget = Float.NaN, armFrom, lift;
+    private long armMoveStart = -1;
+    private static final long ARM_MOVE_MS = 1700;
+    // Volume fader: shown position eases toward the soundbar's volume (0–1; -1 = unknown).
+    private float volumeShown = -1, volumeTarget = -1;
+    private final Paint capPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Painting on the wall: its own layer (frame and plaque baked in), crossfaded on change.
+    private Bitmap painting, paintLayer, prevPaintLayer;
+    private String paintingCaption;
+    private final RectF paintRect = new RectF();
+    private long paintFadeStart = -1;
+    private static final long PAINT_FADE_MS = 1200;
+    private static final float PAINT_MARGIN = 40;
+
     /** Camera zoom toward the turntable (1 = whole room), and the resolution layers are baked at. */
     private float zoom = 1, bakeScale = 1;
     private RectF prevMidRect;
@@ -69,6 +84,9 @@ final class SceneView extends View {
 
     void setScene(Scene s) {
         scene = s;
+        armAngle = armTarget = Float.NaN;
+        armMoveStart = -1;
+        rebakePainting();
         overlay = null;
         prevUnder = prevMid = prevLabel = null;
         fadeStart = -1;
@@ -88,6 +106,70 @@ final class SceneView extends View {
         rebake(true);
     }
 
+    /**
+     * Where the tonearm should be: on the record (its position following the song's progress,
+     * 0–1, or -1 if unknown) while playing, otherwise on its rest. Big moves are animated.
+     */
+    void setArm(boolean playing, float progress) {
+        Scene s = scene;
+        if (s == null || s.armGround == null) return;
+        float target = playing ? s.armAngleAt(s.recordR * (0.93f - 0.55f * (progress < 0 ? 0.25f : Math.min(1, progress))))
+                               : s.armRest;
+        if (Float.isNaN(armAngle)) { armAngle = armTarget = target; invalidate(); return; }
+        if (Math.abs(target - armTarget) < 0.0005f) return;
+        boolean big = Math.abs(target - armAngle) > 0.08f;
+        armTarget = target;
+        if (big) {
+            armFrom = armAngle;
+            armMoveStart = SystemClock.uptimeMillis();
+        }
+        postInvalidateOnAnimation();
+    }
+
+    /** Soundbar volume 0–100, or -1 if unknown. */
+    void setVolume(int v) {
+        float t = v < 0 ? -1 : Math.min(1, v / 100f);
+        if (t == volumeTarget) return;
+        volumeTarget = t;
+        if (volumeShown < 0) volumeShown = t;
+        postInvalidateOnAnimation();
+    }
+
+    /** The painting on the wall, and its layer from bakePainting() (crossfades in). */
+    void setPainting(Bitmap b, String caption, Bitmap layer) {
+        painting = b;
+        paintingCaption = caption;
+        prevPaintLayer = paintLayer;
+        paintLayer = layer;
+        paintFadeStart = SystemClock.uptimeMillis();
+        postInvalidateOnAnimation();
+    }
+
+    /** Current scene and bake scale, for baking a painting layer off the main thread. */
+    Scene scene() { return scene; }
+
+    float bakeScale() { return bakeScale; }
+
+    /** Frame, painting and plaque for `s`'s wall, as a layer (safe on any thread). Null if no wall. */
+    static Bitmap bakePainting(Scene s, Bitmap img, String caption, float bs) {
+        if (s == null || s.wallArt == null || img == null) return null;
+        RectF r = new RectF(s.wallArt);
+        r.inset(-PAINT_MARGIN, -PAINT_MARGIN);
+        Bitmap b = Bitmap.createBitmap(Math.round(r.width() * bs), Math.round(r.height() * bs), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.scale(bs, bs);
+        c.translate(-r.left, -r.top);
+        drawPainting(c, s.wallArt, img, caption);
+        return b;
+    }
+
+    /** Re-bakes the painting layer for the current scene/zoom (on scene or zoom changes). */
+    private void rebakePainting() {
+        prevPaintLayer = null;
+        paintFadeStart = -1;
+        paintLayer = bakePainting(scene, painting, paintingCaption, bakeScale);
+    }
+
     /** 1 = the whole room; larger moves the camera in on the turntable. */
     void setZoom(float z) {
         zoom = z;
@@ -97,6 +179,7 @@ final class SceneView extends View {
             prevUnder = prevMid = prevLabel = null;
             fadeStart = -1;
             rebake(false);
+            rebakePainting();
         } else {
             invalidate();
         }
@@ -346,8 +429,27 @@ final class SceneView extends View {
         canvas.scale(sc, sc);
         tmp.set(0, 0, s.width, s.height);
         drawFaded(canvas, prevUnder, tmp, under, tmp, fade);
+        if (s.wallArt != null && (paintLayer != null || prevPaintLayer != null)) {
+            paintRect.set(s.wallArt);
+            paintRect.inset(-PAINT_MARGIN, -PAINT_MARGIN);
+            float pf = 1;
+            if (paintFadeStart >= 0) {
+                pf = Math.min(1, (now - paintFadeStart) / (float) PAINT_FADE_MS);
+                if (pf >= 1) { paintFadeStart = -1; prevPaintLayer = null; } else animating = true;
+            }
+            if (prevPaintLayer != null && pf < 1) {
+                fadePaint.setAlpha(Math.round(255 * (1 - pf)));
+                canvas.drawBitmap(prevPaintLayer, null, paintRect, fadePaint);
+            }
+            if (paintLayer != null) {
+                fadePaint.setAlpha(Math.round(255 * pf));
+                canvas.drawBitmap(paintLayer, null, paintRect, fadePaint);
+            }
+        }
         drawRecord(canvas, s, fade);
+        if (s.volumeFrom != null) animating |= drawVolumeCap(canvas, s);
         drawFaded(canvas, prevMid, prevMidRect, mid, midRect, fade);
+        if (s.armGround != null) animating |= drawArm(canvas, s, now);
         if (s.lighting != null) {
             lightPaint.setBlendMode(s.lightingBlend);
             canvas.drawBitmap(s.lighting.image, null, s.lighting.rect, lightPaint);
@@ -413,6 +515,243 @@ final class SceneView extends View {
             c.drawCircle(cx, cy, sp, spindlePaint);
         }
         c.restore();
+    }
+
+    // Tonearm paints (reused every frame).
+    private final Paint armTube = new Paint(Paint.ANTI_ALIAS_FLAG), armShadow = new Paint(Paint.ANTI_ALIAS_FLAG),
+            armPart = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path armPath = new Path();
+    private final float[] pt = new float[2];
+
+    /** Screen point for a spot on the arm: `u` along it, `v` sideways (deck plane), `h` up. */
+    private void project(Scene s, float angle, float u, float v, float h, float[] out) {
+        float ex = (float) Math.cos(angle), ey = (float) Math.sin(angle);
+        float x = u * ex - v * ey, y = u * ey + v * ex;
+        out[0] = s.armGround.x + x;
+        out[1] = s.armGround.y + y * s.armSquash - h;
+    }
+
+    /** Arm height `u` along it: from the pivot down to just above the record, plus any lift. */
+    private float armHeight(Scene s, float u) {
+        float f = Math.max(0, u) / s.armLength;
+        return s.armPivotHeight * (1 - f) + (s.armRecordHeight + 3) * f + lift * f;
+    }
+
+    /** S-shaped tube: a gentle sideways wave along the arm. */
+    private static float armBend(float u, float L) {
+        return (float) (0.055 * L * Math.sin(2 * Math.PI * Math.min(1, Math.max(0, u / (L * 0.86f)))));
+    }
+
+    /**
+     * Tonearm, drawn in 3D at its current angle: shadow, counterweight, S-shaped tube, gimbal and
+     * headshell. Moves are animated (lift, swing, set down). Returns true while moving.
+     */
+    private boolean drawArm(Canvas c, Scene s, long now) {
+        if (Float.isNaN(armAngle)) armAngle = armTarget = s.armRest;
+        boolean moving = false;
+        lift = 0;
+        if (armMoveStart >= 0) {
+            float t = Math.min(1, (now - armMoveStart) / (float) ARM_MOVE_MS);
+            float swing = Math.max(0, Math.min(1, (t - 0.18f) / 0.64f));
+            swing = swing * swing * (3 - 2 * swing);
+            armAngle = armFrom + (armTarget - armFrom) * swing;
+            float up = t < 0.18f ? t / 0.18f : t > 0.82f ? (1 - t) / 0.18f : 1;
+            lift = 12 * (up * up * (3 - 2 * up));
+            if (t >= 1) { armMoveStart = -1; armAngle = armTarget; lift = 0; } else moving = true;
+        } else if (Math.abs(armTarget - armAngle) > 0.0002f) {
+            armAngle += (armTarget - armAngle) * 0.08f;   // follow the song's progress, gently
+            moving = true;
+        }
+        float a = armAngle, L = s.armLength;
+        int n = 24;
+
+        // Shadow on the deck / record (heights flattened, nudged away from the light).
+        armPath.reset();
+        for (int i = 0; i <= n; i++) {
+            float u = L * i / n;
+            project(s, a, u, armBend(u, L), Math.min(armHeight(s, u), s.armRecordHeight) - 0, pt);
+            if (i == 0) armPath.moveTo(pt[0] + 6, pt[1] + 8); else armPath.lineTo(pt[0] + 6, pt[1] + 8);
+        }
+        armShadow.setStyle(Paint.Style.STROKE);
+        armShadow.setStrokeCap(Paint.Cap.ROUND);
+        armShadow.setStrokeWidth(6);
+        armShadow.setColor(Color.argb((int) (70 - lift * 3), 0, 0, 0));
+        armShadow.setMaskFilter(new BlurMaskFilter(5, BlurMaskFilter.Blur.NORMAL));
+        c.drawPath(armPath, armShadow);
+
+        // Counterweight behind the pivot, on a short stub: a ridged drum along the arm's axis.
+        float[] p0 = new float[2], p1 = new float[2];
+        project(s, a, 0, 0, s.armPivotHeight, p0);
+        project(s, a, -L * 0.16f, 0, s.armPivotHeight + 3, p1);
+        armTube.setStyle(Paint.Style.STROKE);
+        armTube.setStrokeCap(Paint.Cap.ROUND);
+        armTube.setStrokeWidth(4);
+        armTube.setShader(null);
+        armTube.setColor(Color.rgb(150, 150, 155));
+        c.drawLine(p0[0], p0[1], p1[0], p1[1], armTube);
+        float axis = (float) Math.toDegrees(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]));
+        float along = (float) Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        float drumLen = Math.max(14, Math.min(32, 18 + along * 0.25f));
+        c.save();
+        c.translate(p1[0], p1[1]);
+        c.rotate(axis);
+        RectF drum = new RectF(-drumLen / 2, -14, drumLen / 2, 14);
+        armPart.setShader(new LinearGradient(0, -14, 0, 14,
+                new int[]{gray(0.98f), gray(0.62f), gray(0.84f), gray(0.30f)}, null, Shader.TileMode.CLAMP));
+        c.drawRoundRect(drum, 4, 4, armPart);
+        armPart.setShader(null);
+        armPart.setColor(Color.argb(56, 0, 0, 0));
+        for (int k = 0; k < 6; k++) {
+            float x = drum.left + 3 + k * (drum.width() - 6) / 5;
+            c.drawRect(x, drum.top, x + 1.1f, drum.bottom, armPart);
+        }
+        armPart.setColor(Color.argb(215, 25, 25, 25));
+        c.drawRect(drum.right - 5, drum.top, drum.right, drum.bottom, armPart);
+        c.restore();
+
+        // Tube: dark edge, body, highlight.
+        armPath.reset();
+        for (int i = 0; i <= n; i++) {
+            float u = L * 0.93f * i / n;
+            project(s, a, u, armBend(u, L), armHeight(s, u), pt);
+            if (i == 0) armPath.moveTo(pt[0], pt[1]); else armPath.lineTo(pt[0], pt[1]);
+        }
+        armTube.setStrokeJoin(Paint.Join.ROUND);
+        armTube.setStrokeWidth(6.5f); armTube.setColor(Color.rgb(112, 112, 118)); c.drawPath(armPath, armTube);
+        armTube.setStrokeWidth(4.5f); armTube.setColor(Color.rgb(200, 200, 205)); c.drawPath(armPath, armTube);
+        c.save(); c.translate(0, -1.4f);
+        armTube.setStrokeWidth(1.4f); armTube.setColor(Color.argb(240, 255, 255, 255)); c.drawPath(armPath, armTube);
+        c.restore();
+
+        // Gimbal: two chrome rings at the pivot.
+        armPart.setShader(new LinearGradient(p0[0] - 15, p0[1] - 14, p0[0] + 15, p0[1] + 14,
+                new int[]{Color.WHITE, gray(0.55f), gray(0.25f)}, null, Shader.TileMode.CLAMP));
+        c.drawOval(p0[0] - 15, p0[1] - 13.5f, p0[0] + 15, p0[1] + 13.5f, armPart);
+        armPart.setShader(new LinearGradient(p0[0] - 10, p0[1] - 9, p0[0] + 10, p0[1] + 9,
+                new int[]{gray(0.2f), gray(0.7f), gray(0.95f)}, null, Shader.TileMode.CLAMP));
+        c.drawOval(p0[0] - 10, p0[1] - 9, p0[0] + 10, p0[1] + 9, armPart);
+        armPart.setShader(null);
+        armPart.setColor(Color.rgb(20, 20, 22));
+        c.drawCircle(p0[0], p0[1], 3, armPart);
+
+        // Headshell (a plate, angled a little off the arm), cartridge, stylus guard, finger lift.
+        float hs = L * 0.93f, he = L + 6, w = 8, off = 0.38f;   // headshell offset angle (rad)
+        float ha = a + off * 0;   // the plate follows the arm; its offset shows as the sideways step
+        Path shell = new Path();
+        float[][] q = {{hs, armBend(hs, L) - w}, {he, armBend(hs, L) - w + 3}, {he, armBend(hs, L) + w - 1}, {hs, armBend(hs, L) + w}};
+        for (int i = 0; i < 4; i++) {
+            project(s, ha, q[i][0], q[i][1], armHeight(s, q[i][0]) + 1, pt);
+            if (i == 0) shell.moveTo(pt[0], pt[1]); else shell.lineTo(pt[0], pt[1]);
+        }
+        shell.close();
+        armPart.setColor(Color.rgb(48, 48, 52));
+        armPart.setShadowLayer(4, 2, 4, Color.argb(120, 0, 0, 0));
+        c.drawPath(shell, armPart);
+        armPart.clearShadowLayer();
+        // Cartridge body under the front of the headshell.
+        float[] c0 = new float[2], c1 = new float[2];
+        project(s, ha, he - 16, armBend(hs, L), armHeight(s, he) - 2, c0);
+        project(s, ha, he - 2, armBend(hs, L), armHeight(s, he) - 2, c1);
+        armPart.setStyle(Paint.Style.STROKE);
+        armPart.setStrokeCap(Paint.Cap.BUTT);
+        armPart.setStrokeWidth(9);
+        armPart.setColor(Color.rgb(16, 16, 18));
+        c.drawLine(c0[0], c0[1], c1[0], c1[1], armPart);
+        armPart.setStrokeWidth(3);
+        armPart.setColor(Color.rgb(200, 52, 40));
+        c.drawLine(c0[0], c0[1] + 4.5f, c1[0], c1[1] + 4.5f, armPart);
+        // Finger lift: a thin wire curving up from the headshell's side.
+        project(s, ha, he - 6, armBend(hs, L) - w - 2, armHeight(s, he) + 2, c0);
+        project(s, ha, he + 4, armBend(hs, L) - w - 12, armHeight(s, he) + 9, c1);
+        armPart.setStrokeWidth(1.6f);
+        armPart.setStrokeCap(Paint.Cap.ROUND);
+        armPart.setColor(Color.rgb(190, 190, 196));
+        c.drawLine(c0[0], c0[1], c1[0], c1[1], armPart);
+        armPart.setStyle(Paint.Style.FILL);
+        return moving;
+    }
+
+    /** Silver fader cap at the soundbar's volume. Returns true while easing. */
+    private boolean drawVolumeCap(Canvas c, Scene s) {
+        float v = volumeShown < 0 ? 0.5f : volumeShown;
+        boolean moving = false;
+        if (volumeTarget >= 0 && Math.abs(volumeTarget - volumeShown) > 0.002f) {
+            volumeShown += (volumeTarget - volumeShown) * 0.15f;
+            moving = true;
+        }
+        float x = s.volumeFrom.x + (s.volumeTo.x - s.volumeFrom.x) * v;
+        float y = s.volumeFrom.y + (s.volumeTo.y - s.volumeFrom.y) * v;
+        RectF top = new RectF(x - 6, y - 5, x + 6, y + 1);
+        capPaint.setShader(null);
+        capPaint.setColor(Color.rgb(80, 80, 84));
+        capPaint.setShadowLayer(3, 2, 3, Color.argb(120, 0, 0, 0));
+        c.drawRoundRect(new RectF(top.left, top.top + 3, top.right, top.bottom + 3), 2, 2, capPaint);
+        capPaint.clearShadowLayer();
+        capPaint.setShader(new LinearGradient(top.left, 0, top.right, 0,
+                new int[]{gray(0.6f), gray(0.98f), gray(0.75f), gray(0.55f)}, null, Shader.TileMode.CLAMP));
+        c.drawRoundRect(top, 2, 2, capPaint);
+        capPaint.setShader(null);
+        capPaint.setColor(Color.argb(200, 30, 30, 30));
+        c.drawRect(x - 0.5f, top.top + 1, x + 0.5f, top.bottom - 1, capPaint);
+        return moving;
+    }
+
+    /** Framed painting, sized to its own shape inside `box`, with a small brass plaque under it. */
+    private static void drawPainting(Canvas c, RectF box, Bitmap img, String caption) {
+        float plaqueH = caption != null ? 22 : 0;
+        float t = Math.min(box.width(), box.height()) * 0.045f;        // frame width
+        float maxW = box.width() - 2 * t, maxH = box.height() - 2 * t - plaqueH - 10;
+        float a = img.getWidth() / (float) img.getHeight();
+        float w = Math.min(maxW, maxH * a), h = w / a;
+        float cx = box.centerX(), top = box.top + (box.height() - plaqueH - 10 - (h + 2 * t)) / 2;
+        RectF inner = new RectF(cx - w / 2, top + t, cx + w / 2, top + t + h);
+        RectF outer = new RectF(inner.left - t, inner.top - t, inner.right + t, inner.bottom + t);
+
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.argb(140, 0, 0, 0));
+        p.setMaskFilter(new BlurMaskFilter(t * 0.9f, BlurMaskFilter.Blur.NORMAL));
+        c.drawRect(outer.left + t * 0.3f, outer.top + t * 0.6f, outer.right + t * 0.5f, outer.bottom + t * 0.9f, p);
+        p.setMaskFilter(null);
+        // Dark wood frame with a lighter top-left bevel.
+        p.setShader(new LinearGradient(outer.left, outer.top, outer.right, outer.bottom,
+                new int[]{Color.rgb(58, 44, 34), Color.rgb(30, 22, 17), Color.rgb(44, 33, 25)}, null, Shader.TileMode.CLAMP));
+        c.drawRect(outer, p);
+        p.setShader(null);
+        // Gold lip.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.5f, t * 0.16f));
+        p.setShader(new LinearGradient(inner.left, inner.top, inner.right, inner.bottom,
+                new int[]{Color.rgb(236, 206, 140), Color.rgb(150, 112, 50), Color.rgb(220, 186, 118)}, null, Shader.TileMode.CLAMP));
+        c.drawRect(inner.left - p.getStrokeWidth() / 2, inner.top - p.getStrokeWidth() / 2,
+                inner.right + p.getStrokeWidth() / 2, inner.bottom + p.getStrokeWidth() / 2, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
+        c.drawBitmap(img, null, inner, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+        // Faint glass sheen.
+        p.setShader(new LinearGradient(inner.left, inner.top, inner.right, inner.bottom,
+                new int[]{Color.argb(26, 255, 255, 255), 0, Color.argb(10, 255, 255, 255)}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP));
+        c.drawRect(inner, p);
+        p.setShader(null);
+
+        if (caption != null) {
+            Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD));
+            tp.setTextSize(9);
+            tp.setColor(Color.rgb(48, 36, 18));
+            String text = caption;
+            float maxText = Math.min(outer.width() * 0.8f, 300);
+            while (tp.measureText(text) > maxText && text.length() > 4) text = text.substring(0, text.length() - 2);
+            if (!text.equals(caption)) text = text.trim() + "…";
+            float pw = tp.measureText(text) + 16;
+            RectF plaque = new RectF(cx - pw / 2, outer.bottom + 8, cx + pw / 2, outer.bottom + 8 + 15);
+            p.setColor(Color.argb(90, 0, 0, 0));
+            c.drawRect(plaque.left + 1, plaque.top + 2, plaque.right + 1, plaque.bottom + 2, p);
+            p.setShader(new LinearGradient(plaque.left, plaque.top, plaque.right, plaque.bottom,
+                    new int[]{Color.rgb(226, 194, 120), Color.rgb(176, 138, 66), Color.rgb(214, 180, 108)}, null, Shader.TileMode.CLAMP));
+            c.drawRect(plaque, p);
+            p.setShader(null);
+            c.drawText(text, plaque.left + 8, plaque.bottom - 4, tp);
+        }
     }
 
     private static int gray(float v) { int g = Math.round(255 * v); return Color.rgb(g, g, g); }

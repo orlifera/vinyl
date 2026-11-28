@@ -61,6 +61,9 @@ public final class MainActivity extends Activity implements LoginServer.Listener
     private final Renderers renderers = new Renderers();
     private final Lyrics lyrics = new Lyrics();
     private History history;
+    private Paintings paintings;
+    /** A new painting on the wall this often. */
+    private static final long PAINTING_MS = 30_000;
 
     private SceneView sceneView;
     private WallView wall;
@@ -91,6 +94,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         prefs = getSharedPreferences("vinyl", MODE_PRIVATE);
         settings = new Settings(this);
         history = new History(this);
+        paintings = new Paintings(this);
         WatchService.start(this);
         spotify = new Spotify(this, getString(R.string.spotify_client_id).trim());
         loginServer = new LoginServer(spotify, this);
@@ -130,6 +134,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         else hidePanel();
         idleSince = SystemClock.uptimeMillis();
         bg.post(poll);
+        bg.post(nextPainting);
         ui.post(driftCaption);
         ui.post(tick);
         handleDebug(getIntent());
@@ -375,6 +380,9 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         rows.add(toggle("Progress bar", Settings.PROGRESS, this::applyVisibility));
         rows.add(toggle("Lyrics", Settings.LYRICS, () -> { lyricsKey = null; lyricLines = null; applyVisibility(); }));
         rows.add(toggle("Recently played when idle", Settings.WALL, () -> { if (!settings.get(Settings.WALL)) hideWall(); }));
+        rows.add(toggle("Paintings on the wall (▲ ▼ next)", Settings.PAINTINGS, () -> {
+            if (settings.get(Settings.PAINTINGS)) skipPainting(); else sceneView.setPainting(null, null, null);
+        }));
         rows.add(row("Spotify", () -> spotify.isLinked() ? "Connected" : "Not connected",
                 dir -> { settingsPanel.setVisibility(View.GONE); showPanel(); }));
         settingsPanel.setRows(rows);
@@ -505,6 +513,8 @@ public final class MainActivity extends Activity implements LoginServer.Listener
                 }
             }
             Spotify.NowPlaying bar = renderers.poll();
+            final int volume = renderers.volume;
+            ui.post(() -> sceneView.setVolume(volume));
             Spotify.NowPlaying np;
             // The speaker in this room wins: what's playing here beats the Spotify account
             // playing elsewhere. (Spotify Connect to the speaker shows up via the speaker too.)
@@ -624,7 +634,9 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         @Override public void run() {
             Spotify.NowPlaying np = lastNowPlaying;
             long pos = np != null ? np.positionNow() : -1;
-            progress.set(np != null && pos >= 0 && np.durationMs > 0 ? pos / (float) np.durationMs : -1);
+            float frac = np != null && pos >= 0 && np.durationMs > 0 ? pos / (float) np.durationMs : -1;
+            progress.set(frac);
+            sceneView.setArm(np != null && np.playing, frac);
             updateLyrics(np, pos);
             if (idleSince > 0 && settings.get(Settings.WALL) && wall.getVisibility() != View.VISIBLE
                     && SystemClock.uptimeMillis() - idleSince > WALL_AFTER_MS && !wallLoading) {
@@ -654,6 +666,31 @@ public final class MainActivity extends Activity implements LoginServer.Listener
             lyricNext.setText(next);
             lyricBox.animate().alpha(1).setDuration(220).start();
         }).start();
+    }
+
+    /** Fetches the next painting (off the main thread) and hangs it, then schedules the one after. */
+    private final Runnable nextPainting = new Runnable() {
+        @Override public void run() {
+            Handler h = bg;
+            if (h == null) return;
+            h.removeCallbacks(this);
+            if (settings.get(Settings.PAINTINGS)) {
+                Object[] r = paintings.next();
+                if (r != null) {
+                    Paintings.Painting p = (Paintings.Painting) r[0];
+                    Bitmap b = (Bitmap) r[1];
+                    String caption = p.artist.isEmpty() ? null : p.caption();
+                    Bitmap layer = SceneView.bakePainting(sceneView.scene(), b, caption, sceneView.bakeScale());
+                    ui.post(() -> { if (started) sceneView.setPainting(b, caption, layer); });
+                }
+            }
+            h.postDelayed(this, PAINTING_MS);
+        }
+    };
+
+    private void skipPainting() {
+        Handler h = bg;
+        if (h != null) { h.removeCallbacks(nextPainting); h.post(nextPainting); }
     }
 
     private boolean wallLoading;
@@ -713,6 +750,10 @@ public final class MainActivity extends Activity implements LoginServer.Listener
             if (keyCode != KeyEvent.KEYCODE_MENU) return true;
         }
         switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (settings.get(Settings.PAINTINGS)) skipPainting();
+                return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 sceneIndex = (sceneIndex + Scene.IDS.length - 1) % Scene.IDS.length;
                 loadScene(true);

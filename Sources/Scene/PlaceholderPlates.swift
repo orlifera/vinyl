@@ -23,6 +23,8 @@ struct ScenePlates {
     var lightingFilter: String? = nil
     /// True when built from the user's photo plates.
     var isPhoto = false
+    /// TV export: extra geometry for plates.json (arm pivot/length/angles, volume fader, wall art box).
+    var tvInfo: [String: Any] = [:]
 }
 
 /// Colour theme for the drawn scenes. Warm is the Mac default; the others are offered on the
@@ -635,6 +637,7 @@ extension PlaceholderPlates {
             json["background"] = ["file": "background.jpg", "frame": [0.0, 0.0, 1.0, 1.0]]
             if let pl = p.plinth { json["plinth"] = place(pl.image, pl.frame, "plinth.png") }
             json["foregrounds"] = p.foregrounds.enumerated().map { place($1.image, $1.frame, "foreground\($0).png") }
+            for (k, v) in p.tvInfo { json[k] = v }
             if let l = p.lighting {
                 var entry = place(l.image, l.frame, "lighting.png")
                 switch p.lightingFilter {

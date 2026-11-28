@@ -35,7 +35,7 @@ final class SettingsPanel extends LinearLayout {
     SettingsPanel(Context c) {
         super(c);
         setOrientation(VERTICAL);
-        setPadding(dp(36), dp(28), dp(36), dp(24));
+        setPadding(dp(36), dp(22), dp(36), dp(18));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.argb(238, 13, 24, 18));
         bg.setCornerRadius(dp(20));
@@ -47,7 +47,7 @@ final class SettingsPanel extends LinearLayout {
         list = new LinearLayout(c);
         list.setOrientation(VERTICAL);
         LayoutParams lp = new LayoutParams(dp(560), -2);
-        lp.setMargins(0, dp(16), 0, dp(14));
+        lp.setMargins(0, dp(10), 0, dp(10));
         addView(list, lp);
         hint = text(13, Color.argb(150, 228, 240, 226), false);
         hint.setText("▲ ▼ choose   ·   ◀ ▶ or OK change   ·   Back close");
@@ -72,8 +72,8 @@ final class SettingsPanel extends LinearLayout {
         for (Row r : rows) {
             LinearLayout line = new LinearLayout(getContext());
             line.setOrientation(HORIZONTAL);
-            line.setPadding(dp(14), dp(9), dp(14), dp(9));
-            TextView l = text(18, Color.WHITE, false), v = text(18, Color.WHITE, true);
+            line.setPadding(dp(14), dp(5), dp(14), dp(5));
+            TextView l = text(16, Color.WHITE, false), v = text(16, Color.WHITE, true);
             v.setGravity(Gravity.END);
             line.addView(l, new LayoutParams(0, -2, 1));
             line.addView(v, new LayoutParams(-2, -2));
