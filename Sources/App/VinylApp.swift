@@ -24,6 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PlaceholderPlates.dump(to: URL(fileURLWithPath: dir))
             exit(0)
         }
+        // Build step for the Fire TV app: write the scenes' static art, then quit.
+        if let dir = ProcessInfo.processInfo.environment["VINYL_EXPORT_TV"] {
+            PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir))
+            exit(0)
+        }
         NowPlayingService.shared.start()
         desktop = DesktopWindowController(settings: .shared, nowPlaying: .shared)
 

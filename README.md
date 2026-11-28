@@ -18,6 +18,9 @@ Requires macOS 14 Sonoma or later. Universal binary (Apple Silicon + Intel).
 **Windows:** a port with the same scenes, menu and options lives in [`windows/`](windows/). See
 [Windows](#windows) below.
 
+**TV:** a Fire TV / Android TV version lives in [`firetv/`](firetv/). It shows what a speaker
+on the home network is playing (AirPlay from an iPhone, e.g. Apple Music) or a Spotify account.
+
 ## Install
 
 ### Download

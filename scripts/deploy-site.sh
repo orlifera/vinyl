@@ -37,7 +37,7 @@ sed -e "s/WIN_SHA_PLACEHOLDER/$WIN_SHA/g" \
     -e "s/SHA_PLACEHOLDER/$SHA/g" \
     -e "s/SIZE_MB/$(size_mb Vinyl.zip)/g" \
     site/index.html > "$OUT/index.html"
-cp site/icon.png site/menu.png site/scene-*.jpg "$OUT/"
+cp site/icon.png site/menu.png site/scene-*.jpg site/spotify-callback.html "$OUT/"
 
 [ "${DRY_RUN:-}" = 1 ] && exit 0
 netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-9e5de61b-c0e2-4245-89bd-b3277fc7a521}"
