@@ -547,3 +547,70 @@ extension PlaceholderPlates {
         }
     }
 }
+
+extension PlaceholderPlates {
+    /// Writes every scene's static art for the Fire TV app (firetv/): per scene a folder with
+    /// background.jpg, plinth.png, foreground<i>.png, lighting.png and plates.json (frames are
+    /// normalized, y down), plus shared record/label/sleeve/stack images. Images are resampled
+    /// to `pixelsPerPoint` × their plate size (1 = a 1920-wide plate, the TV's UI resolution).
+    static func exportForTV(to dir: URL, pixelsPerPoint: CGFloat = 1) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        func resized(_ img: CGImage, width: CGFloat, height: CGFloat) -> CGImage {
+            let w = max(1, Int((width * pixelsPerPoint).rounded())), h = max(1, Int((height * pixelsPerPoint).rounded()))
+            if img.width <= w && img.height <= h { return img }
+            let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: Raster.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.interpolationQuality = .high
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return ctx.makeImage()!
+        }
+        func write(_ img: CGImage, _ url: URL, jpeg: Bool = false) {
+            let rep = NSBitmapImageRep(cgImage: img)
+            let data = jpeg ? rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
+                            : rep.representation(using: .png, properties: [:])
+            try? data?.write(to: url)
+        }
+        func frameJSON(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height].map { Double($0) } }
+
+        for id in SceneID.allCases {
+            let config = SceneConfig.load(id)
+            let p = plates(for: id, config: config)
+            let space = PlateSpace(aspect: config.aspect ?? 16.0 / 9.0)
+            let sd = dir.appendingPathComponent(id.rawValue)
+            try? fm.createDirectory(at: sd, withIntermediateDirectories: true)
+            func place(_ img: CGImage, _ frame: CGRect, _ name: String) -> [String: Any] {
+                write(resized(img, width: frame.width * space.size.width, height: frame.height * space.size.height),
+                      sd.appendingPathComponent(name))
+                return ["file": name, "frame": frameJSON(frame)]
+            }
+            var json: [String: Any] = [:]
+            write(resized(p.background, width: space.size.width, height: space.size.height),
+                  sd.appendingPathComponent("background.jpg"), jpeg: true)
+            json["background"] = ["file": "background.jpg", "frame": [0.0, 0.0, 1.0, 1.0]]
+            if let pl = p.plinth { json["plinth"] = place(pl.image, pl.frame, "plinth.png") }
+            json["foregrounds"] = p.foregrounds.enumerated().map { place($1.image, $1.frame, "foreground\($0).png") }
+            if let l = p.lighting {
+                var entry = place(l.image, l.frame, "lighting.png")
+                switch p.lightingFilter {
+                case "CIMultiplyBlendMode": entry["blend"] = "multiply"
+                case "CISoftLightBlendMode": entry["blend"] = "softLight"
+                case "CIScreenBlendMode": entry["blend"] = "screen"
+                default: entry["blend"] = "normal"
+                }
+                json["lighting"] = entry
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: sd.appendingPathComponent("plates.json"))
+            }
+            if let data = try? JSONEncoder().encode(config) {
+                try? data.write(to: sd.appendingPathComponent("scene.json"))
+            }
+        }
+        write(sharedRecordTexture, dir.appendingPathComponent("record.png"))
+        write(sharedLabel, dir.appendingPathComponent("label.png"))
+        write(sharedSleeve, dir.appendingPathComponent("sleeve.png"))
+        for i in 0..<4 { write(stackPlaceholder(i), dir.appendingPathComponent("stack\(i).png")) }
+    }
+}

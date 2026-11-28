@@ -9,3 +9,6 @@ site/dist/
 windows/**/bin/
 windows/**/obj/
 *.user
+
+# Fire TV
+firetv/spotify-client-id.txt
