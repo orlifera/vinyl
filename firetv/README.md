@@ -52,7 +52,8 @@ Until someone closes it with Back, the TV shows a QR code at launch; ☰ brings 
 for new apps) or until access is removed at spotify.com → Account → Apps; then the QR code
 comes back.
 
-How it works: the QR code opens a small page served by the TV (`http://<tv>:8766/login`). That
+How it works: the QR code opens a small page served by the TV (`http://<tv>:8766/login?t=…`,
+with a one-time token so only someone who can see the TV can start a sign-in). That
 page sends the phone to Spotify. Spotify only redirects to https, so it returns to
 [`site/spotify-callback.html`](../site/spotify-callback.html) on the landing site, which passes
 the one-time code back to the TV over the home network. Sign-in uses PKCE: the code is useless
@@ -94,6 +95,8 @@ song caption fades after a few seconds, so nothing sits still on an OLED panel.
 ## Debugging
 
 ```sh
-adb shell am start -n app.vinyl.tv/.MainActivity --es demo_art https://…/cover.jpg --ez demo_playing true
-adb logcat -s Vinyl VinylSpotify VinylLogin
+adb logcat -s Vinyl VinylSpotify VinylLogin VinylRenderers VinylWatch
 ```
+
+Debuggable builds also accept a test cover (ignored in normal builds):
+`adb shell am start -n app.vinyl.tv/.MainActivity --es demo_art https://…/cover.jpg --ez demo_playing true`

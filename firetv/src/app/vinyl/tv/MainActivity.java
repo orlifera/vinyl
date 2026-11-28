@@ -102,10 +102,12 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         handleDebug(intent);
     }
 
-    /** Debug (adb only): am start -n app.vinyl.tv/.MainActivity --es demo_art URL --ez demo_playing true */
+    /** Debug builds only: am start -n app.vinyl.tv/.MainActivity --es demo_art URL --ez demo_playing true */
     private void handleDebug(android.content.Intent intent) {
+        // Off in release builds: any app on the TV could send this intent.
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
         final String url = intent.getStringExtra("demo_art");
-        if (url == null || bg == null) return;
+        if (url == null || !url.startsWith("https://") || bg == null) return;
         final boolean play = intent.getBooleanExtra("demo_playing", true);
         bg.post(() -> {
             Spotify.NowPlaying np = new Spotify.NowPlaying();
@@ -256,13 +258,12 @@ public final class MainActivity extends Activity implements LoginServer.Listener
             panelHint.setText("");
             return;
         }
-        loginServer.start();
-        String url = "http://" + addr + "/login";
+        String url = loginServer.start(addr);
         panelTitle.setText(spotify.isLinked() ? "Switch Spotify account" : "Connect Spotify");
         panelText.setText("Scan with your phone's camera and tap Agree.\nYour phone needs to be on the same Wi-Fi.");
         panelHint.setText(spotify.isLinked()
-                ? "Or open " + url + "   ·   OK to disconnect Spotify   ·   Back to close"
-                : "Or open " + url + "   ·   Back to close (AirPlay to the soundbar works without Spotify)");
+                ? "OK to disconnect Spotify   ·   Back to close"
+                : "Back to close (AirPlay to the soundbar works without Spotify)");
         qrView.setImageBitmap(qrBitmap(url));
         qrView.setVisibility(View.VISIBLE);
     }

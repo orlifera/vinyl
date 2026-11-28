@@ -32,6 +32,8 @@ final class LoginServer {
     private final Listener listener;
     private ServerSocket server;
     private Thread thread;
+    /** Random token in the QR code's URL; only someone who scanned the TV can start a sign-in. */
+    private volatile String token;
 
     LoginServer(Spotify spotify, Listener listener) {
         this.spotify = spotify;
@@ -53,7 +55,16 @@ final class LoginServer {
         return null;
     }
 
-    synchronized void start() {
+    /** Starts listening (if needed) and returns the URL for the QR code, with a fresh token. */
+    synchronized String start(String address) {
+        byte[] b = new byte[16];
+        new java.security.SecureRandom().nextBytes(b);
+        token = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+        listen();
+        return "http://" + address + "/login?t=" + token;
+    }
+
+    private void listen() {
         if (server != null) return;
         try {
             server = new ServerSocket(PORT);
@@ -76,6 +87,7 @@ final class LoginServer {
     }
 
     synchronized void stop() {
+        token = null;
         if (server == null) return;
         try { server.close(); } catch (IOException ignored) { }
         server = null;
@@ -91,6 +103,11 @@ final class LoginServer {
         OutputStream out = sock.getOutputStream();
 
         if (path.equals("/login") || path.startsWith("/login?")) {
+            String t = token;
+            if (t == null || !t.equals(Spotify.query("http://tv" + path, "t"))) {
+                page(out, 403, "Link expired", "Scan the QR code on the TV again.");
+                return;
+            }
             String addr = address();
             if (addr == null) { page(out, 500, "No network", "The TV isn't on Wi-Fi."); return; }
             String url = spotify.authorizeUrl(addr);

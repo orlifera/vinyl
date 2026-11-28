@@ -73,7 +73,7 @@ final class Renderers {
 
     private void discover() {
         lastDiscovery = System.currentTimeMillis();
-        Set<String> locations = new LinkedHashSet<>();
+        Set<String> locations = new LinkedHashSet<>();   // only from the device that answered
         try (DatagramSocket s = new DatagramSocket()) {
             byte[] msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\n"
                     + "ST: " + AVT + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
@@ -90,7 +90,14 @@ final class Renderers {
                 try { s.receive(p); } catch (SocketTimeoutException e) { break; }
                 String text = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
                 for (String line : text.split("\r\n")) {
-                    if (line.toLowerCase(Locale.ROOT).startsWith("location:")) locations.add(line.substring(9).trim());
+                    if (!line.toLowerCase(Locale.ROOT).startsWith("location:")) continue;
+                    String loc = line.substring(9).trim();
+                    try {
+                        URL u = new URL(loc);
+                        String from = p.getAddress().getHostAddress();
+                        if ("http".equals(u.getProtocol()) && u.getHost().equals(from) && p.getAddress().isSiteLocalAddress())
+                            locations.add(loc);
+                    } catch (java.net.MalformedURLException ignored) { }
                 }
             }
         } catch (IOException e) {
@@ -111,7 +118,8 @@ final class Renderers {
                     if (ctrl == null) continue;
                     URL base = new URL(loc);
                     String baseUrl = base.getProtocol() + "://" + base.getHost() + ":" + base.getPort();
-                    String control = ctrl.startsWith("http") ? ctrl : baseUrl + (ctrl.startsWith("/") ? "" : "/") + ctrl;
+                    if (ctrl.contains("://")) continue;   // must be a path on the same device
+                    String control = baseUrl + (ctrl.startsWith("/") ? "" : "/") + ctrl;
                     found.add(new Renderer(name != null ? name : base.getHost(), control, baseUrl));
                     break;
                 }
@@ -145,8 +153,20 @@ final class Renderers {
         np.trackKey = "upnp|" + np.title + "|" + np.artist + "|" + np.album;
         String art = unescape(tag(meta, "upnp:albumArtURI"));
         // AirPlay covers are only kept inside the speaker (a relative path it doesn't serve).
-        np.artUrl = art != null && art.startsWith("http") ? art : cover(np.title, np.artist, np.album);
+        np.artUrl = art != null && trustedArt(art, r) ? art : cover(np.title, np.artist, np.album);
         return np;
+    }
+
+    /** Cover URLs we'll fetch: the speaker itself, or the Spotify / Apple image CDNs over https. */
+    private static boolean trustedArt(String url, Renderer r) {
+        if (url.startsWith(r.baseUrl + "/")) return true;
+        try {
+            URL u = new URL(url);
+            String h = u.getHost();
+            return "https".equals(u.getProtocol()) && (h.equals("i.scdn.co") || h.endsWith(".mzstatic.com"));
+        } catch (java.net.MalformedURLException e) {
+            return false;
+        }
     }
 
     /** Album cover from Apple's public iTunes catalogue, matched by song, artist and album. */
@@ -238,7 +258,10 @@ final class Renderers {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
-            while ((n = i.read(buf)) > 0) out.write(buf, 0, n);
+            while ((n = i.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > 1_000_000) throw new IOException("response too large");
+            }
             return new String(out.toByteArray(), StandardCharsets.UTF_8);
         }
     }
