@@ -4,6 +4,8 @@ import Combine
 /// One borderless window per screen at desktop level, under the icons and every app.
 final class DesktopWindowController {
     private var windows: [NSWindow] = []
+    /// Debug (VINYL_SNAPSHOT).
+    var windowsForSnapshot: [NSWindow] { windows }
     private var views: [SceneView] = []
     private var cancellables = Set<AnyCancellable>()
     private var windowObservers: [NSObjectProtocol] = []
@@ -25,6 +27,22 @@ final class DesktopWindowController {
         self.settings = settings
         self.nowPlaying = nowPlaying
 
+        applyStyle()
+        // Colours / detailed deck / paintings change the drawn plates: redraw every scene.
+        settings.$theme.removeDuplicates().dropFirst().map { _ in () }
+            .merge(with: settings.$detailedDeck.removeDuplicates().dropFirst().map { _ in () },
+                   settings.$paintings.removeDuplicates().dropFirst().map { _ in () })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                self.applyStyle()
+                self.views.forEach { $0.load(scene: self.settings.scene) }
+            }
+            .store(in: &cancellables)
+        settings.$turntableSize.removeDuplicates().dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] size in self?.views.forEach { $0.setZoom(size.zoom) } }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.rebuild() }
@@ -94,6 +112,11 @@ final class DesktopWindowController {
 
         observeSystem()
         rebuild()
+    }
+
+    /// The scene generator's style, from settings (read when plates are next drawn).
+    private func applyStyle() {
+        PlaceholderPlates.setStyle(theme: settings.theme, detailed: settings.detailedDeck, paintings: settings.paintings)
     }
 
     // MARK: Sleep / lock / occlusion
@@ -176,6 +199,7 @@ final class DesktopWindowController {
             view.setArtwork(artwork, animated: false)
             view.setHistory(history, animated: false)
             view.setLowPowerPause(lowPowerPause)
+            view.setZoom(settings.turntableSize.zoom)
             view.load(scene: settings.scene)
 
             window.orderFront(nil)

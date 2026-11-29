@@ -49,6 +49,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NowPlayingService.shared.start()
         desktop = DesktopWindowController(settings: .shared, nowPlaying: .shared)
 
+        // Debug: snapshot the wallpaper windows to PNGs after a moment, then quit. Settings can be
+        // overridden for the run with launch arguments (e.g. `-theme green -detailedDeck YES`).
+        if let base = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                for (i, w) in (self?.desktop?.windowsForSnapshot ?? []).enumerated() {
+                    if let img = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber),
+                                                         [.boundsIgnoreFraming, .nominalResolution]) {
+                        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+                            .write(to: URL(fileURLWithPath: "\(base)-\(i).png"))
+                    }
+                }
+                exit(0)
+            }
+        }
+
         // Debug: open the calibration window at launch.
         if ProcessInfo.processInfo.environment["VINYL_CALIBRATE"] != nil {
             CalibrationWindowController.shared.show(scene: Settings.shared.scene)

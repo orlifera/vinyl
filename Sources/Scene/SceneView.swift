@@ -29,6 +29,9 @@ final class SceneView: NSView {
     private var lowPowerPause = false
     private var suspended = false
     private(set) var hideBackground = false
+    /// Camera zoom toward the turntable (1 = the whole scene), and what to keep in view.
+    private var zoom: CGFloat = 1
+    private var content = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -71,6 +74,10 @@ final class SceneView: NSView {
             ?? PlaceholderPlates.plates(for: id, config: config)
         self.plates = plates
         self.sceneID = id
+        let wall = SceneStyle.paintings && SceneFeatures.deckExtrasAvailable(scene: id, hideBackground: hideBackground,
+                                                                            isPhoto: plates.isPhoto)
+            ? PlaceholderPlates.deskDeckGeometry.wallArt : nil
+        content = Framing.content(config: config, plate: space.size, wallArt: wall)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -139,6 +146,12 @@ final class SceneView: NSView {
         }
         stack = built
         stackHolders = holders
+    }
+
+    /// 1 = the whole scene; larger moves the camera in on the sleeve and turntable.
+    func setZoom(_ z: CGFloat) {
+        zoom = z
+        layoutPlate()
     }
 
     /// Takes effect on the next `load(scene:)`.
@@ -266,16 +279,13 @@ final class SceneView: NSView {
     private func layoutPlate() {
         let W = bounds.width, H = bounds.height
         guard W > 0, H > 0 else { return }
-        let pw = space.size.width, ph = space.size.height
-        let s = max(W / pw, H / ph)
-        let sw = pw * s, sh = ph * s
         let f = config?.focalPoint ?? [0.5, 0.5]
-        let ox = min(0, max(W - sw, W / 2 - CGFloat(f[0]) * sw))
-        let oy = min(0, max(H - sh, H / 2 - CGFloat(1 - f[1]) * sh))
+        let fit = Framing.layout(plate: space.size, view: bounds.size, focal: CGPoint(x: f[0], y: f[1]),
+                                 content: content, zoom: zoom)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        plate.position = CGPoint(x: ox, y: oy)
-        plate.transform = CATransform3DMakeScale(s, s, 1)
+        plate.position = fit.origin
+        plate.transform = CATransform3DMakeScale(fit.scale, fit.scale, 1)
         CATransaction.commit()
     }
 }
