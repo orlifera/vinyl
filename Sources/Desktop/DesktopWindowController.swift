@@ -38,11 +38,10 @@ final class DesktopWindowController {
         self.nowPlaying = nowPlaying
 
         applyStyle()
-        updatePaintingService()
         settings.$paintings.combineLatest(settings.$scene, settings.$hideBackground)
             .dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.updatePaintingService() }
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.applyWork() } }
             .store(in: &cancellables)
         PaintingService.shared.$current
             .receive(on: DispatchQueue.global(qos: .utility))
@@ -65,7 +64,7 @@ final class DesktopWindowController {
             .store(in: &cancellables)
         LyricsService.shared.$lines
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in DispatchQueue.main.async { self?.updateLyric() } }
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.applyWork(); self?.updateLyric() } }
             .store(in: &cancellables)
         SystemVolume.shared.start()
         SystemVolume.shared.$level
@@ -82,6 +81,7 @@ final class DesktopWindowController {
                 guard let self else { return }
                 self.applyStyle()
                 self.views.forEach { $0.load(scene: self.settings.scene) }
+                self.applyWork()
             }
             .store(in: &cancellables)
         settings.$turntableSize.removeDuplicates().dropFirst()
@@ -97,14 +97,22 @@ final class DesktopWindowController {
             .removeDuplicates()
             .dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] id in self?.views.forEach { $0.load(scene: id) } }
+            .sink { [weak self] id in
+                self?.applyStyle()
+                self?.views.forEach { $0.load(scene: id) }
+                self?.applyWork()
+            }
             .store(in: &cancellables)
 
         // Window opacity changes with these, so rebuild the windows.
         settings.$hideBackground.removeDuplicates().dropFirst().map { _ in () }
             .merge(with: settings.$displayMode.removeDuplicates().dropFirst().map { _ in () })
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.rebuild() }
+            .sink { [weak self] in
+                self?.applyStyle()
+                self?.rebuild()
+                self?.applyWork()
+            }
             .store(in: &cancellables)
 
         // Photo plates or scene.json changed (calibration window).
@@ -122,7 +130,7 @@ final class DesktopWindowController {
             .sink { [weak self] on in
                 self?.isPlaying = on
                 self?.views.forEach { $0.setSpinning(on) }
-                self?.setArmTimer(on)
+                self?.applyWork()
             }
             .store(in: &cancellables)
         nowPlaying.$state
@@ -156,6 +164,7 @@ final class DesktopWindowController {
             .removeDuplicates()
             .sink { [weak self] pause in
                 self?.lowPowerPause = pause
+                self?.applyWork()
                 self?.views.forEach { $0.setLowPowerPause(pause) }
             }
             .store(in: &cancellables)
@@ -184,13 +193,12 @@ final class DesktopWindowController {
         let title = settings.showSubtitle && show ? s.title : nil
         let artist = settings.showSubtitle && show ? (s.artist.isEmpty ? s.album : s.artist) : nil
         let progress: (Double, Double)? = settings.showProgress && show && s.duration > 0
-            ? (s.elapsed() / s.duration, s.isPlaying ? 1 / s.duration : 0) : nil
+            ? (s.elapsed() / s.duration, s.isPlaying && work.progressAnimated ? 1 / s.duration : 0) : nil
         views.forEach {
             $0.captions.setSong(title: title, artist: artist)
             $0.captions.setProgress(progress.map { (fraction: $0.0, perSecond: $0.1) })
         }
         LyricsService.shared.enabled = settings.showLyrics
-        nowPlaying.fastPolling = settings.showLyrics && s.isPlaying
         if settings.showLyrics, active {
             LyricsService.shared.load(title: s.title, artist: s.artist, album: s.album, duration: s.duration)
         }
@@ -206,7 +214,7 @@ final class DesktopWindowController {
         let s = nowPlaying.state
         let lines = LyricsService.shared.lines
         let key = "\(s.title)|\(s.artist)|\(s.album)"
-        guard settings.showLyrics, s.isPlaying, LyricsService.shared.trackKey == key, !lines.isEmpty else {
+        guard settings.showLyrics, s.isPlaying, LyricsService.shared.trackKey == key, !lines.isEmpty, !allSuspended else {
             views.forEach { $0.captions.setLyric(now: nil, next: nil) }
             return
         }
@@ -224,10 +232,34 @@ final class DesktopWindowController {
         }
     }
 
-    /// Paintings are fetched only while a room scene with paintings is showing.
-    private func updatePaintingService() {
-        PaintingService.shared.enabled = settings.paintings && SceneFeatures.deckExtrasAvailable(
-            scene: settings.scene, hideBackground: settings.hideBackground, isPhoto: SceneFeatures.hasPhotoPlates(settings.scene))
+    // MARK: Periodic work
+
+    /// Nothing of Vinyl can be seen on any display.
+    private var allSuspended: Bool {
+        systemPaused || windows.allSatisfy { !$0.occlusionState.contains(.visible) }
+    }
+    private var work = BackgroundWork.Plan(armTimer: false, fastPolling: false, progressAnimated: true, paintings: false)
+
+    private var effectiveStyle: (detailed: Bool, paintings: Bool) {
+        SceneFeatures.effectiveStyle(detailed: settings.detailedDeck, paintings: settings.paintings, scene: settings.scene,
+                                     hideBackground: settings.hideBackground,
+                                     isPhoto: SceneFeatures.hasPhotoPlates(settings.scene))
+    }
+
+    /// Starts and stops the periodic work (arm, position polling, progress, paintings) for what's
+    /// visible: nothing runs while the desktop can't be seen.
+    private func applyWork() {
+        let s = nowPlaying.state, style = effectiveStyle
+        let lyricsShowing = settings.showLyrics && !LyricsService.shared.lines.isEmpty
+        let plan = BackgroundWork.plan(suspended: allSuspended, lowPower: lowPowerPause, playing: s.isPlaying,
+                                       armShown: style.detailed, lyricsShowing: lyricsShowing, paintingsShown: style.paintings)
+        let changed = plan != work
+        work = plan
+        setArmTimer(plan.armTimer)
+        nowPlaying.fastPolling = plan.fastPolling
+        PaintingService.shared.enabled = style.paintings
+        PaintingService.shared.paused = !plan.paintings
+        if changed { updateCaptions() }
     }
 
     private func updateArm() {
@@ -237,9 +269,11 @@ final class DesktopWindowController {
     }
 
     private func setArmTimer(_ on: Bool) {
+        guard on != (armTimer != nil) else { return }
         armTimer?.invalidate()
         armTimer = nil
         guard on else { return }
+        updateArm()
         let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.updateArm() }
         t.tolerance = 1
         RunLoop.main.add(t, forMode: .common)
@@ -248,7 +282,8 @@ final class DesktopWindowController {
 
     /// The scene generator's style, from settings (read when plates are next drawn).
     private func applyStyle() {
-        PlaceholderPlates.setStyle(theme: settings.theme, detailed: settings.detailedDeck, paintings: settings.paintings)
+        let style = effectiveStyle
+        PlaceholderPlates.setStyle(theme: settings.theme, detailed: style.detailed, paintings: style.paintings)
     }
 
     // MARK: Sleep / lock / occlusion
@@ -292,6 +327,7 @@ final class DesktopWindowController {
             let visible = window.occlusionState.contains(.visible)
             view.setSuspended(systemPaused || !visible)
         }
+        applyWork()
     }
 
     // MARK: Windows

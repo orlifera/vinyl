@@ -31,13 +31,18 @@ struct PaintingPool {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
 
-    mutating func next(list: [Painting]) -> (Painting, CGImage)? {
+    mutating func next(list: [Painting]) -> (Painting, CGImage)? { next(loadList: { list }) }
+
+    /// `loadList` is only called when a download is due (and not backing off): an empty list
+    /// (offline, throttled) backs off like a failed download.
+    mutating func next(loadList: () -> [Painting]) -> (Painting, CGImage)? {
         let t = now()
         let pool = cached()
         let backingOff = backoffUntil.map { t < $0 } ?? false
         let due = pool.count < Self.minPool || lastDownload.map { t.timeIntervalSince($0) >= Self.downloadEvery } ?? true
-        if !backingOff && due && !list.isEmpty {
-            for _ in 0..<2 {
+        if !backingOff && due {
+            let list = loadList()
+            for _ in 0..<(list.isEmpty ? 0 : 2) {
                 guard let p = pick(list) else { break }
                 if let img = download(p) {
                     lastDownload = t
@@ -166,10 +171,19 @@ final class PaintingService: ObservableObject {
         pool = PaintingPool(dir: caches.appendingPathComponent("paintings", isDirectory: true), fetch: Self.download)
     }
 
+    /// While nothing can be seen: no ticks, but the painting on the wall stays.
+    var paused = false {
+        didSet {
+            guard paused != oldValue, enabled else { return }
+            if paused { timer?.cancel(); timer = nil } else { start() }
+        }
+    }
+
     /// Show another painting now.
     func skip() { queue.async { self.advance() } }
 
     private func start() {
+        guard !paused, timer == nil else { return }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: 30, leeway: .seconds(2))
         t.setEventHandler { [weak self] in self?.advance() }
@@ -184,8 +198,7 @@ final class PaintingService: ObservableObject {
     }
 
     private func advance() {
-        loadList()
-        guard let next = pool.next(list: list) else { return }
+        guard let next = pool.next(loadList: { self.loadList(); return self.list }) else { return }
         DispatchQueue.main.async { if self.enabled { self.current = next } }
     }
 

@@ -8,6 +8,14 @@ enum SceneFeatures {
         scene.isPerspective && !hideBackground && !isPhoto
     }
 
+    /// The drawing style to use: the detailed deck and paintings only where their live parts
+    /// (tonearm, fader, painting) can be shown, so no armless turntable with Hide background.
+    static func effectiveStyle(detailed: Bool, paintings: Bool, scene: SceneID, hideBackground: Bool,
+                               isPhoto: Bool) -> (detailed: Bool, paintings: Bool) {
+        let ok = deckExtrasAvailable(scene: scene, hideBackground: hideBackground, isPhoto: isPhoto)
+        return (detailed && ok, paintings && ok)
+    }
+
     /// The user supplied photo plates for this scene.
     static func hasPhotoPlates(_ id: SceneID) -> Bool {
         SceneAssets.url(id, "background.png") != nil

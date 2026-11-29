@@ -29,7 +29,11 @@ final class ArmLayer: CALayer {
     private let region: CGRect
     private var angle: CGFloat, lift: CGFloat = 0
     private var target: CGFloat
+    private var targetPlaying = false
     private var move: (from: CGFloat, start: CFTimeInterval)?
+    /// A swing is in progress (and when it started).
+    var isMoving: Bool { move != nil }
+    var moveStartedAt: CFTimeInterval? { move?.start }
     private var timer: Timer?
     private var suspended = false
 
@@ -67,7 +71,13 @@ final class ArmLayer: CALayer {
     func setTarget(playing: Bool, progress: Double?) {
         let t = playing ? arm.angle(forProgress: progress, recordCenter: recordCenter, recordRadius: recordRadius) : arm.rest
         guard abs(t - target) > 0.0005 else { return }
+        // Mid-swing toward the same place (song position ticked on): just retarget; tick() reads it.
+        if move != nil, playing == targetPlaying {
+            target = t
+            return
+        }
         target = t
+        targetPlaying = playing
         if suspended || !ArmMotion.isBigMove(from: angle, to: t) {
             stop()
             angle = t
