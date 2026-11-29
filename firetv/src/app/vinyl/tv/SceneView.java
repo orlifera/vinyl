@@ -429,6 +429,9 @@ final class SceneView extends View {
         canvas.scale(sc, sc);
         tmp.set(0, 0, s.width, s.height);
         drawFaded(canvas, prevUnder, tmp, under, tmp, fade);
+        if (s.wallFallback != null && paintLayer == null) {
+            canvas.drawBitmap(s.wallFallback.image, null, s.wallFallback.rect, bitmapPaint);
+        }
         if (s.wallArt != null && (paintLayer != null || prevPaintLayer != null)) {
             paintRect.set(s.wallArt);
             paintRect.inset(-PAINT_MARGIN, -PAINT_MARGIN);
@@ -520,8 +523,17 @@ final class SceneView extends View {
     // Tonearm paints (reused every frame).
     private final Paint armTube = new Paint(Paint.ANTI_ALIAS_FLAG), armShadow = new Paint(Paint.ANTI_ALIAS_FLAG),
             armPart = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path armPath = new Path();
-    private final float[] pt = new float[2];
+    private final Path armPath = new Path(), shellPath = new Path();
+    private final float[] pt = new float[2], p0 = new float[2], p1 = new float[2], c0 = new float[2], c1 = new float[2];
+    private final RectF drum = new RectF(), capRect = new RectF();
+    private final BlurMaskFilter armBlur = new BlurMaskFilter(5, BlurMaskFilter.Blur.NORMAL);
+    private final LinearGradient drumShade = new LinearGradient(0, -14, 0, 14,
+            new int[]{gray(0.98f), gray(0.62f), gray(0.84f), gray(0.30f)}, null, Shader.TileMode.CLAMP);
+    private final LinearGradient capShade = new LinearGradient(-6, 0, 6, 0,
+            new int[]{gray(0.6f), gray(0.98f), gray(0.75f), gray(0.55f)}, null, Shader.TileMode.CLAMP);
+    // Gimbal gradients sit at the (fixed) pivot: made once per scene.
+    private LinearGradient gimbalOuter, gimbalInner;
+    private Scene gimbalFor;
 
     /** Screen point for a spot on the arm: `u` along it, `v` sideways (deck plane), `h` up. */
     private void project(Scene s, float angle, float u, float v, float h, float[] out) {
@@ -576,11 +588,10 @@ final class SceneView extends View {
         armShadow.setStrokeCap(Paint.Cap.ROUND);
         armShadow.setStrokeWidth(6);
         armShadow.setColor(Color.argb((int) (70 - lift * 3), 0, 0, 0));
-        armShadow.setMaskFilter(new BlurMaskFilter(5, BlurMaskFilter.Blur.NORMAL));
+        armShadow.setMaskFilter(armBlur);
         c.drawPath(armPath, armShadow);
 
         // Counterweight behind the pivot, on a short stub: a ridged drum along the arm's axis.
-        float[] p0 = new float[2], p1 = new float[2];
         project(s, a, 0, 0, s.armPivotHeight, p0);
         project(s, a, -L * 0.16f, 0, s.armPivotHeight + 3, p1);
         armTube.setStyle(Paint.Style.STROKE);
@@ -595,9 +606,8 @@ final class SceneView extends View {
         c.save();
         c.translate(p1[0], p1[1]);
         c.rotate(axis);
-        RectF drum = new RectF(-drumLen / 2, -14, drumLen / 2, 14);
-        armPart.setShader(new LinearGradient(0, -14, 0, 14,
-                new int[]{gray(0.98f), gray(0.62f), gray(0.84f), gray(0.30f)}, null, Shader.TileMode.CLAMP));
+        drum.set(-drumLen / 2, -14, drumLen / 2, 14);
+        armPart.setShader(drumShade);
         c.drawRoundRect(drum, 4, 4, armPart);
         armPart.setShader(null);
         armPart.setColor(Color.argb(56, 0, 0, 0));
@@ -624,11 +634,16 @@ final class SceneView extends View {
         c.restore();
 
         // Gimbal: two chrome rings at the pivot.
-        armPart.setShader(new LinearGradient(p0[0] - 15, p0[1] - 14, p0[0] + 15, p0[1] + 14,
-                new int[]{Color.WHITE, gray(0.55f), gray(0.25f)}, null, Shader.TileMode.CLAMP));
+        if (gimbalFor != s) {
+            gimbalFor = s;
+            gimbalOuter = new LinearGradient(p0[0] - 15, p0[1] - 14, p0[0] + 15, p0[1] + 14,
+                    new int[]{Color.WHITE, gray(0.55f), gray(0.25f)}, null, Shader.TileMode.CLAMP);
+            gimbalInner = new LinearGradient(p0[0] - 10, p0[1] - 9, p0[0] + 10, p0[1] + 9,
+                    new int[]{gray(0.2f), gray(0.7f), gray(0.95f)}, null, Shader.TileMode.CLAMP);
+        }
+        armPart.setShader(gimbalOuter);
         c.drawOval(p0[0] - 15, p0[1] - 13.5f, p0[0] + 15, p0[1] + 13.5f, armPart);
-        armPart.setShader(new LinearGradient(p0[0] - 10, p0[1] - 9, p0[0] + 10, p0[1] + 9,
-                new int[]{gray(0.2f), gray(0.7f), gray(0.95f)}, null, Shader.TileMode.CLAMP));
+        armPart.setShader(gimbalInner);
         c.drawOval(p0[0] - 10, p0[1] - 9, p0[0] + 10, p0[1] + 9, armPart);
         armPart.setShader(null);
         armPart.setColor(Color.rgb(20, 20, 22));
@@ -637,10 +652,13 @@ final class SceneView extends View {
         // Headshell (a plate, angled a little off the arm), cartridge, stylus guard, finger lift.
         float hs = L * 0.93f, he = L + 6, w = 8, off = 0.38f;   // headshell offset angle (rad)
         float ha = a + off * 0;   // the plate follows the arm; its offset shows as the sideways step
-        Path shell = new Path();
-        float[][] q = {{hs, armBend(hs, L) - w}, {he, armBend(hs, L) - w + 3}, {he, armBend(hs, L) + w - 1}, {hs, armBend(hs, L) + w}};
+        Path shell = shellPath;
+        shell.reset();
+        float bend = armBend(hs, L);
         for (int i = 0; i < 4; i++) {
-            project(s, ha, q[i][0], q[i][1], armHeight(s, q[i][0]) + 1, pt);
+            float qu = i == 0 || i == 3 ? hs : he;
+            float qv = i == 0 ? bend - w : i == 1 ? bend - w + 3 : i == 2 ? bend + w - 1 : bend + w;
+            project(s, ha, qu, qv, armHeight(s, qu) + 1, pt);
             if (i == 0) shell.moveTo(pt[0], pt[1]); else shell.lineTo(pt[0], pt[1]);
         }
         shell.close();
@@ -649,7 +667,6 @@ final class SceneView extends View {
         c.drawPath(shell, armPart);
         armPart.clearShadowLayer();
         // Cartridge body under the front of the headshell.
-        float[] c0 = new float[2], c1 = new float[2];
         project(s, ha, he - 16, armBend(hs, L), armHeight(s, he) - 2, c0);
         project(s, ha, he - 2, armBend(hs, L), armHeight(s, he) - 2, c1);
         armPart.setStyle(Paint.Style.STROKE);
@@ -681,18 +698,21 @@ final class SceneView extends View {
         }
         float x = s.volumeFrom.x + (s.volumeTo.x - s.volumeFrom.x) * v;
         float y = s.volumeFrom.y + (s.volumeTo.y - s.volumeFrom.y) * v;
-        RectF top = new RectF(x - 6, y - 5, x + 6, y + 1);
+        c.save();
+        c.translate(x, y);
         capPaint.setShader(null);
         capPaint.setColor(Color.rgb(80, 80, 84));
         capPaint.setShadowLayer(3, 2, 3, Color.argb(120, 0, 0, 0));
-        c.drawRoundRect(new RectF(top.left, top.top + 3, top.right, top.bottom + 3), 2, 2, capPaint);
+        capRect.set(-6, -2, 6, 4);
+        c.drawRoundRect(capRect, 2, 2, capPaint);
         capPaint.clearShadowLayer();
-        capPaint.setShader(new LinearGradient(top.left, 0, top.right, 0,
-                new int[]{gray(0.6f), gray(0.98f), gray(0.75f), gray(0.55f)}, null, Shader.TileMode.CLAMP));
-        c.drawRoundRect(top, 2, 2, capPaint);
+        capPaint.setShader(capShade);
+        capRect.set(-6, -5, 6, 1);
+        c.drawRoundRect(capRect, 2, 2, capPaint);
         capPaint.setShader(null);
         capPaint.setColor(Color.argb(200, 30, 30, 30));
-        c.drawRect(x - 0.5f, top.top + 1, x + 0.5f, top.bottom - 1, capPaint);
+        c.drawRect(-0.5f, -4, 0.5f, 0, capPaint);
+        c.restore();
         return moving;
     }
 

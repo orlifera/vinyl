@@ -52,8 +52,8 @@ public final class MainActivity extends Activity implements LoginServer.Listener
     private static final float CAPTION_DRIFT_DP = 10;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private HandlerThread worker;
-    private Handler bg;
+    private HandlerThread worker, artWorker;
+    private Handler bg, art;   // now playing / paintings (separate, so a slow download never delays the music)
     private SharedPreferences prefs;
     private Settings settings;
     private Spotify spotify;
@@ -128,13 +128,16 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         worker = new HandlerThread("vinyl-poll");
         worker.start();
         bg = new Handler(worker.getLooper());
+        artWorker = new HandlerThread("vinyl-paintings");
+        artWorker.start();
+        art = new Handler(artWorker.getLooper());
         // Spotify is optional (the soundbar covers AirPlay), so the QR panel only comes up
         // by itself until someone closes it once.
         if (!spotify.isLinked() && !prefs.getBoolean("panelDismissed", false)) showPanel();
         else hidePanel();
         idleSince = SystemClock.uptimeMillis();
         bg.post(poll);
-        bg.post(nextPainting);
+        art.post(nextPainting);
         ui.post(driftCaption);
         ui.post(tick);
         handleDebug(getIntent());
@@ -183,6 +186,9 @@ public final class MainActivity extends Activity implements LoginServer.Listener
         worker.quitSafely();
         worker = null;
         bg = null;
+        artWorker.quitSafely();
+        artWorker = null;
+        art = null;
         sceneView.setSpinning(false);
         playing = false;      // so reopening re-applies keep-awake
         shownTrackKey = "";   // and re-shows the subtitle
@@ -671,7 +677,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
     /** Fetches the next painting (off the main thread) and hangs it, then schedules the one after. */
     private final Runnable nextPainting = new Runnable() {
         @Override public void run() {
-            Handler h = bg;
+            Handler h = art;
             if (h == null) return;
             h.removeCallbacks(this);
             if (settings.get(Settings.PAINTINGS)) {
@@ -689,7 +695,7 @@ public final class MainActivity extends Activity implements LoginServer.Listener
     };
 
     private void skipPainting() {
-        Handler h = bg;
+        Handler h = art;
         if (h != null) { h.removeCallbacks(nextPainting); h.post(nextPainting); }
     }
 

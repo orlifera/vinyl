@@ -25,6 +25,8 @@ struct ScenePlates {
     var isPhoto = false
     /// TV export: extra geometry for plates.json (arm pivot/length/angles, volume fader, wall art box).
     var tvInfo: [String: Any] = [:]
+    /// TV export: the original wall picture, shown when there's no painting.
+    var wallFallback: PlateImage? = nil
 }
 
 /// Colour theme for the drawn scenes. Warm is the Mac default; the others are offered on the
@@ -638,6 +640,7 @@ extension PlaceholderPlates {
             if let pl = p.plinth { json["plinth"] = place(pl.image, pl.frame, "plinth.png") }
             json["foregrounds"] = p.foregrounds.enumerated().map { place($1.image, $1.frame, "foreground\($0).png") }
             for (k, v) in p.tvInfo { json[k] = v }
+            if let w = p.wallFallback { json["wallFallback"] = place(w.image, w.frame, "wall.png") }
             if let l = p.lighting {
                 var entry = place(l.image, l.frame, "lighting.png")
                 switch p.lightingFilter {

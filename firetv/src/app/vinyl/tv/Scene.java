@@ -64,6 +64,8 @@ final class Scene {
     final PointF volumeFrom, volumeTo;
     /** Box on the wall where the painting hangs (plate points), or null. */
     final RectF wallArt;
+    /** The scene's original wall picture, shown when there's no painting (or null). */
+    final Plate wallFallback;
 
     /** Center of the sleeve + turntable (normalized), and how far the camera can zoom on them. */
     final float contentX, contentY, maxZoom;
@@ -116,6 +118,7 @@ final class Scene {
             JSONObject v = plates.optJSONObject("volume");
             volumeFrom = v != null ? point(v.getJSONArray("from")) : null;
             volumeTo = v != null ? point(v.getJSONArray("to")) : null;
+            wallFallback = plate(assets, dir, plates.optJSONObject("wallFallback"));
             JSONObject w = plates.optJSONObject("wallArt");
             if (w != null) {
                 JSONArray b = w.getJSONArray("box");

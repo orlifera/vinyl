@@ -36,7 +36,12 @@ final class Paintings {
     private static final String TAG = "VinylPaintings";
     private static final String UA = "VinylTV/1.0 (personal TV app)";
     private static final long LIST_MAX_AGE_MS = 30L * 24 * 60 * 60_000;
-    private static final int KEEP_IMAGES = 24;
+    /** Paintings kept on disk; the 30 s rotation draws from these. */
+    private static final int KEEP_IMAGES = 150;
+    /** Download a new painting at most this often (Wikimedia asks clients to go easy). */
+    private static final long DOWNLOAD_EVERY_MS = 4 * 60_000;
+    /** Until the pool has this many, download whenever asked. */
+    private static final int MIN_POOL = 8;
 
     /** Wikidata ids → display names. */
     private static final Map<String, String> ARTISTS = new LinkedHashMap<>();
@@ -63,7 +68,10 @@ final class Paintings {
     private final File listFile, dir;
     private final Map<String, List<Painting>> byArtist = new LinkedHashMap<>();
     private final Deque<String> recent = new ArrayDeque<>();
+    private final Deque<String> recentShown = new ArrayDeque<>();
     private final Random rng = new Random();
+    private long lastDownload;
+    private long backoffUntil;
 
     Paintings(Context c) {
         listFile = new File(c.getFilesDir(), "paintings.json");
@@ -72,16 +80,30 @@ final class Paintings {
         dir.mkdirs();
     }
 
-    /** Next painting and its image, or null if none can be had (no list and nothing cached). */
+    /**
+     * Next painting and its image: usually one already on disk; a new download every few minutes
+     * (and right away until there are a few). Null if none can be had.
+     */
     synchronized Object[] next() {
-        loadList();
-        for (int attempt = 0; attempt < 4; attempt++) {
-            Painting p = pick();
-            if (p == null) break;
-            Bitmap b = image(p);
-            if (b != null) return new Object[]{p, b};
+        long now = System.currentTimeMillis();
+        int pool = poolSize();
+        boolean download = now >= backoffUntil && (pool < MIN_POOL || now - lastDownload >= DOWNLOAD_EVERY_MS);
+        if (download) {
+            loadList();
+            for (int attempt = 0; attempt < 2; attempt++) {
+                Painting p = pick();
+                if (p == null) break;
+                Bitmap b = image(p);
+                if (b != null) { lastDownload = now; return new Object[]{p, b}; }
+            }
+            backoffUntil = now + 10 * 60_000;   // failing (offline / throttled): stick to the pool for a while
         }
         return cachedFallback();
+    }
+
+    private int poolSize() {
+        File[] files = dir.listFiles((d, n) -> n.endsWith(".jpg"));
+        return files == null ? 0 : files.length;
     }
 
     private void loadList() {
@@ -160,11 +182,14 @@ final class Paintings {
         return decode(f);
     }
 
-    /** Offline: a random painting already on disk. */
+    /** A painting already on disk, not one of the last few shown. */
     private Object[] cachedFallback() {
         File[] files = dir.listFiles((d, n) -> n.endsWith(".jpg"));
         if (files == null || files.length == 0) return null;
         File f = files[rng.nextInt(files.length)];
+        for (int i = 0; i < 8 && files.length > 1 && recentShown.contains(f.getName()); i++) f = files[rng.nextInt(files.length)];
+        recentShown.addLast(f.getName());
+        while (recentShown.size() > Math.min(20, files.length / 2)) recentShown.removeFirst();
         Bitmap b = decode(f);
         if (b == null) return null;
         String caption = "";
@@ -223,7 +248,7 @@ final class Paintings {
 
     private static byte[] read(HttpURLConnection c, int max) throws IOException {
         int code = c.getResponseCode();
-        if (code != 200) throw new IOException("HTTP " + code);
+        if (code != 200) throw new IOException("HTTP " + code);   // 429 → next() backs off
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];

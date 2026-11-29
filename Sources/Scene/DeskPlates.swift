@@ -46,6 +46,13 @@ extension PlaceholderPlates {
                                  placeholderLabel: sharedLabel, placeholderSleeve: sharedSleeve,
                                  lightingFilter: "CIMultiplyBlendMode")
         if SceneStyle.detailed {
+            // The original wall picture as its own layer: the TV shows it when there's no painting.
+            let wallFrame = CGRect(x: 918 - 80, y: 0, width: 463 + 160, height: 277 - 40 + 80)
+            plates.wallFallback = PlateImage(image: Raster.image(size: wallFrame.size, scale: 2) { ctx in
+                ctx.translateBy(x: -wallFrame.minX, y: -wallFrame.minY)
+                let frame = CGRect(x: 918, y: -40, width: 463, height: 277)
+                if night { backlitFloral(ctx, frame: frame) } else { mapPrint(ctx, frame: frame) }
+            }, frame: normalized(wallFrame))
             // The TV draws the moving arm itself (in 3D, at any angle); export its geometry.
             let g = armGeometry
             func n(_ p: CGPoint) -> [Double] { [Double(p.x / plateW), Double(p.y / plateH)] }
