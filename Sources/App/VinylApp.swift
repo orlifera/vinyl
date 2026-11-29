@@ -33,6 +33,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir), pixelsPerPoint: CGFloat(scale))
             exit(0)
         }
+        // Debug: render the menu panel to a PNG, then quit (checks layout without the menu bar).
+        if let path = ProcessInfo.processInfo.environment["VINYL_RENDER_MENU"] {
+            let renderer = ImageRenderer(content: MenuContent(settings: .shared, nowPlaying: .shared)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            renderer.scale = 2
+            if let cg = renderer.cgImage {
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: path))
+            }
+            let host = NSHostingView(rootView: MenuContent(settings: .shared, nowPlaying: .shared))
+            print("menu size: \(host.fittingSize)")
+            exit(0)
+        }
         NowPlayingService.shared.start()
         desktop = DesktopWindowController(settings: .shared, nowPlaying: .shared)
 
@@ -86,6 +99,34 @@ struct MenuContent: View {
                 }
             }
 
+            MenuDivider()
+            MenuHeader(title: "Look")
+            ChoiceRow(title: "Colours") { ThemeSwatches(selection: $settings.theme) }
+            ChoiceRow(title: "Size") {
+                Picker("", selection: $settings.turntableSize) {
+                    ForEach(TurntableSize.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 170)
+            }
+            let extras = SceneFeatures.deckExtrasAvailable(scene: settings.scene, hideBackground: settings.hideBackground,
+                                                           isPhoto: SceneFeatures.hasPhotoPlates(settings.scene))
+            MenuRow(title: "Detailed turntable", checked: settings.detailedDeck, enabled: extras) {
+                settings.detailedDeck.toggle()
+            }
+            .help(extras ? "Buttons, strobe dots, volume fader and a tonearm that moves" : "Listening Room and After Hours only")
+            MenuRow(title: "Paintings on the wall", checked: settings.paintings, enabled: extras) {
+                settings.paintings.toggle()
+            }
+            .help("Van Gogh, Monet and Klimt (public domain, from Wikimedia Commons); a new one every 30 seconds")
+            MenuDivider()
+            MenuHeader(title: "Text on the desktop")
+            MenuRow(title: "Song and artist", checked: settings.showSubtitle) { settings.showSubtitle.toggle() }
+            MenuRow(title: "Progress bar", checked: settings.showProgress) { settings.showProgress.toggle() }
+            MenuRow(title: "Lyrics", checked: settings.showLyrics) { settings.showLyrics.toggle() }
+                .help("Time-synced lyrics from lrclib.net (sends the song's title and artist there)")
             MenuDivider()
             MenuRow(title: "Hide background", checked: settings.hideBackground) {
                 settings.hideBackground.toggle()
@@ -213,6 +254,51 @@ struct ProgressBar: View {
             }
         }
         .frame(height: 3)
+    }
+}
+
+/// A label on the left and a control on the right, aligned with the menu rows.
+struct ChoiceRow<Control: View>: View {
+    let title: String
+    @ViewBuilder let control: () -> Control
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 13))
+            Spacer(minLength: 8)
+            control()
+        }
+        .padding(.leading, 31)   // matches MenuRow: 5 outer + 8 inner + 12 checkmark + 6 spacing
+        .padding(.trailing, 13)
+        .padding(.vertical, 3)
+    }
+}
+
+/// Four colour swatches for the scene themes.
+struct ThemeSwatches: View {
+    @Binding var selection: SceneTheme
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(SceneTheme.allCases, id: \.self) { t in
+                Button { selection = t } label: {
+                    Circle()
+                        .fill(Self.color(t))
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(selection == t ? 0.9 : 0.15),
+                                                       lineWidth: selection == t ? 2 : 1))
+                }
+                .buttonStyle(.plain)
+                .help(t.rawValue.capitalized)
+            }
+        }
+    }
+
+    static func color(_ t: SceneTheme) -> Color {
+        switch t {
+        case .warm: return Color(red: 0.78, green: 0.56, blue: 0.36)
+        case .green: return Color(red: 0.40, green: 0.58, blue: 0.46)
+        case .wine: return Color(red: 0.56, green: 0.24, blue: 0.30)
+        case .gray: return Color(red: 0.55, green: 0.56, blue: 0.59)
+        }
     }
 }
 
