@@ -52,15 +52,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Debug: snapshot the wallpaper windows to PNGs after a moment, then quit. Settings can be
         // overridden for the run with launch arguments (e.g. `-theme green -detailedDeck YES`).
         if let base = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT"] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                for (i, w) in (self?.desktop?.windowsForSnapshot ?? []).enumerated() {
+            func shoot(_ tag: String) {
+                for (i, w) in (desktop?.windowsForSnapshot ?? []).enumerated() {
                     if let img = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber),
                                                          [.boundsIgnoreFraming, .nominalResolution]) {
                         try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
-                            .write(to: URL(fileURLWithPath: "\(base)-\(i).png"))
+                            .write(to: URL(fileURLWithPath: "\(base)\(tag)-\(i).png"))
                     }
                 }
-                exit(0)
+            }
+            // VINYL_SNAPSHOT_ARM=1: then pretend playback starts, and shoot mid-swing and after landing.
+            let armDemo = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_ARM"] != nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                shoot("")
+                guard armDemo, let views = self?.desktop?.viewsForSnapshot else { exit(0) }
+                // The desktop is usually covered by windows (suspended); animate anyway for the demo.
+                views.forEach { $0.setSuspended(false); $0.setArm(playing: true, progress: 0.1) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { shoot("-mid") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { shoot("-play"); exit(0) }
             }
         }
 

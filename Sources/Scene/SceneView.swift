@@ -31,6 +31,10 @@ final class SceneView: NSView {
     private(set) var hideBackground = false
     /// Camera zoom toward the turntable (1 = the whole scene), and what to keep in view.
     private var zoom: CGFloat = 1
+    /// Detailed room scenes: the moving tonearm, and where it should be.
+    private var armLayer: ArmLayer?
+    private var armPlaying = false
+    private var armProgress: Double?
     private var content = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     override init(frame: NSRect) {
@@ -63,6 +67,7 @@ final class SceneView: NSView {
         plate.sublayers?.forEach { $0.removeFromSuperlayer() }
         sleeve = nil
         record = nil
+        armLayer = nil
         stack = []
         stackHolders = []
 
@@ -108,6 +113,17 @@ final class SceneView: NSView {
         addStack(config.stack ?? [], config: config)
 
         for f in plates.foregrounds { add(image: f.image, frame: f.frame) }
+        if let deck = plates.deck, !hideBackground {
+            let r = config.record
+            let arm = ArmLayer(arm: deck.arm,
+                               recordCenter: CGPoint(x: r.center[0] * space.size.width, y: r.center[1] * space.size.height),
+                               recordRadius: r.radiusX * space.size.width, plateHeight: space.size.height)
+            arm.setSuspended(true)                  // start in place, no swing on load
+            arm.setTarget(playing: armPlaying, progress: armProgress)
+            arm.setSuspended(suspended)
+            plate.addSublayer(arm)
+            armLayer = arm
+        }
         if !hideBackground, let l = plates.lighting {
             add(image: l.image, frame: l.frame, filter: plates.lightingFilter)
         }
@@ -148,6 +164,13 @@ final class SceneView: NSView {
         stackHolders = holders
     }
 
+    /// Tonearm: on the record at `progress` (0…1, nil if unknown) while playing, else on its rest.
+    func setArm(playing: Bool, progress: Double?) {
+        armPlaying = playing
+        armProgress = progress
+        armLayer?.setTarget(playing: playing, progress: progress)
+    }
+
     /// 1 = the whole scene; larger moves the camera in on the sleeve and turntable.
     func setZoom(_ z: CGFloat) {
         zoom = z
@@ -163,6 +186,7 @@ final class SceneView: NSView {
     func setSuspended(_ on: Bool) {
         suspended = on
         spin?.setSuspended(on)
+        armLayer?.setSuspended(on)
     }
 
     /// Current album art, or nil for the placeholder sleeve/label.

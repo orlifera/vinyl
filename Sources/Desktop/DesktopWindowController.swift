@@ -6,6 +6,7 @@ final class DesktopWindowController {
     private var windows: [NSWindow] = []
     /// Debug (VINYL_SNAPSHOT).
     var windowsForSnapshot: [NSWindow] { windows }
+    var viewsForSnapshot: [SceneView] { views }
     private var views: [SceneView] = []
     private var cancellables = Set<AnyCancellable>()
     private var windowObservers: [NSObjectProtocol] = []
@@ -15,6 +16,8 @@ final class DesktopWindowController {
     private var history: [CGImage] = []
     private var historyTop: ObjectIdentifier?
     private var isPlaying = false
+    /// While playing, the tonearm follows the song (checked every few seconds).
+    private var armTimer: Timer?
     private var lowPowerPause = false
 
     // System-wide reasons nothing is visible.
@@ -77,7 +80,12 @@ final class DesktopWindowController {
             .sink { [weak self] on in
                 self?.isPlaying = on
                 self?.views.forEach { $0.setSpinning(on) }
+                self?.setArmTimer(on)
             }
+            .store(in: &cancellables)
+        nowPlaying.$state
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateArm() }
             .store(in: &cancellables)
 
         nowPlaying.$state
@@ -112,6 +120,22 @@ final class DesktopWindowController {
 
         observeSystem()
         rebuild()
+    }
+
+    private func updateArm() {
+        let s = nowPlaying.state
+        let progress = s.duration > 0 ? s.elapsed() / s.duration : nil
+        views.forEach { $0.setArm(playing: s.isPlaying, progress: progress) }
+    }
+
+    private func setArmTimer(_ on: Bool) {
+        armTimer?.invalidate()
+        armTimer = nil
+        guard on else { return }
+        let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.updateArm() }
+        t.tolerance = 1
+        RunLoop.main.add(t, forMode: .common)
+        armTimer = t
     }
 
     /// The scene generator's style, from settings (read when plates are next drawn).
@@ -200,6 +224,8 @@ final class DesktopWindowController {
             view.setHistory(history, animated: false)
             view.setLowPowerPause(lowPowerPause)
             view.setZoom(settings.turntableSize.zoom)
+            let st = nowPlaying.state
+            view.setArm(playing: st.isPlaying, progress: st.duration > 0 ? st.elapsed() / st.duration : nil)
             view.load(scene: settings.scene)
 
             window.orderFront(nil)
