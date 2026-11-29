@@ -39,6 +39,8 @@ final class SceneView: NSView {
     /// Room scenes with paintings: the framed painting (shared image, nil = none yet) over the
     /// scene's original wall picture, which shows when there's no painting.
     private let paintingLayer = CALayer()
+    /// Song, progress and lyrics, in screen space over everything.
+    let captions = CaptionLayer()
     private var wallFallbackLayer: CALayer?
     private var paintingImage: CGImage?
     private var volume: Double?
@@ -65,6 +67,7 @@ final class SceneView: NSView {
 
         grain.actions = RecordLayer.noActions
         layer?.addSublayer(grain)
+        layer?.addSublayer(captions)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -360,6 +363,13 @@ final class SceneView: NSView {
         CATransaction.setDisableActions(true)
         vignette.frame = bounds
         grain.frame = bounds
+        captions.frame = bounds
+        captions.contentsScale = window?.backingScaleFactor ?? 2
+        if let screen = window?.screen {
+            let f = screen.frame, v = screen.visibleFrame
+            captions.setInsets(NSEdgeInsets(top: f.maxY - v.maxY, left: v.minX - f.minX,
+                                            bottom: v.minY - f.minY, right: f.maxX - v.maxX))
+        }
         if !grain.isHidden {
             let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
             let tile = Grain.tile(scale: scale)

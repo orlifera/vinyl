@@ -18,6 +18,11 @@ final class DesktopWindowController {
     private var isPlaying = false
     /// While playing, the tonearm follows the song (checked every few seconds).
     private var armTimer: Timer?
+    // Text on the desktop.
+    private var pausedAt: Date?
+    private var captionTimer: Timer?
+    private var lyricTimer: Timer?
+
     /// The current painting, framed (shared by every display).
     private var framedPainting: CGImage?
     private var lowPowerPause = false
@@ -48,6 +53,19 @@ final class DesktopWindowController {
                 self?.framedPainting = framed
                 self?.views.forEach { $0.setPainting(framed) }
             }
+            .store(in: &cancellables)
+        settings.$showSubtitle.merge(with: settings.$showProgress, settings.$showLyrics)
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.updateCaptions() } }
+            .store(in: &cancellables)
+        nowPlaying.$state
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateCaptions() }
+            .store(in: &cancellables)
+        LyricsService.shared.$lines
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.updateLyric() } }
             .store(in: &cancellables)
         SystemVolume.shared.start()
         SystemVolume.shared.$level
@@ -144,6 +162,66 @@ final class DesktopWindowController {
 
         observeSystem()
         rebuild()
+    }
+
+    // MARK: Text on the desktop
+
+    /// Song, artist and progress from now playing; the title stays a minute after pausing.
+    private func updateCaptions() {
+        let s = nowPlaying.state
+        let active = s.source != nil
+        if s.isPlaying { pausedAt = nil } else if active, pausedAt == nil { pausedAt = Date() }
+        let recent = s.isPlaying || (pausedAt.map { Date().timeIntervalSince($0) < 60 } ?? false)
+        captionTimer?.invalidate()
+        captionTimer = nil
+        if active, !s.isPlaying, recent, let p = pausedAt {
+            let t = Timer(fireAt: p.addingTimeInterval(60.5), interval: 0, target: self,
+                          selector: #selector(captionTimerFired), userInfo: nil, repeats: false)
+            RunLoop.main.add(t, forMode: .common)
+            captionTimer = t
+        }
+        let show = active && recent
+        let title = settings.showSubtitle && show ? s.title : nil
+        let artist = settings.showSubtitle && show ? (s.artist.isEmpty ? s.album : s.artist) : nil
+        let progress: (Double, Double)? = settings.showProgress && show && s.duration > 0
+            ? (s.elapsed() / s.duration, s.isPlaying ? 1 / s.duration : 0) : nil
+        views.forEach {
+            $0.captions.setSong(title: title, artist: artist)
+            $0.captions.setProgress(progress.map { (fraction: $0.0, perSecond: $0.1) })
+        }
+        LyricsService.shared.enabled = settings.showLyrics
+        nowPlaying.fastPolling = settings.showLyrics && s.isPlaying
+        if settings.showLyrics, active {
+            LyricsService.shared.load(title: s.title, artist: s.artist, album: s.album, duration: s.duration)
+        }
+        updateLyric()
+    }
+
+    @objc private func captionTimerFired() { updateCaptions() }
+
+    /// The lyric line at the song's position; the next change is scheduled for its timestamp.
+    private func updateLyric() {
+        lyricTimer?.invalidate()
+        lyricTimer = nil
+        let s = nowPlaying.state
+        let lines = LyricsService.shared.lines
+        let key = "\(s.title)|\(s.artist)|\(s.album)"
+        guard settings.showLyrics, s.isPlaying, LyricsService.shared.trackKey == key, !lines.isEmpty else {
+            views.forEach { $0.captions.setLyric(now: nil, next: nil) }
+            return
+        }
+        let t = s.elapsed()
+        let i = LRC.index(at: t, in: lines)
+        let now = i.map { lines[$0].text }
+        let nextIndex = (i ?? -1) + 1
+        let next = nextIndex < lines.count ? lines[nextIndex].text : nil
+        views.forEach { $0.captions.setLyric(now: now ?? (next == nil ? nil : "♪"), next: next) }
+        if nextIndex < lines.count {
+            let wait = max(0.05, lines[nextIndex].time - t)
+            let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in self?.updateLyric() }
+            RunLoop.main.add(timer, forMode: .common)
+            lyricTimer = timer
+        }
     }
 
     /// Paintings are fetched only while a room scene with paintings is showing.

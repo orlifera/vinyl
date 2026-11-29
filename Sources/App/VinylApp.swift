@@ -63,6 +63,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             // VINYL_SNAPSHOT_ARM=1: then pretend playback starts, and shoot mid-swing and after landing.
             let armDemo = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_ARM"] != nil
+            // VINYL_SNAPSHOT_TEXT=1: sample text in the captions (layout check).
+            if ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_TEXT"] != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    self?.desktop?.viewsForSnapshot.forEach {
+                        $0.captions.setSong(title: "A Rather Long Song Title That Should Wrap Onto Two Lines (Remastered)",
+                                            artist: "Sample Artist")
+                        $0.captions.setProgress((fraction: 0.4, perSecond: 0))
+                        $0.captions.setLyric(now: "This is the line being sung right now on the record",
+                                             next: "and this one comes next")
+                    }
+                }
+            }
             let delay = Double(ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_DELAY"] ?? "") ?? 3
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 shoot("")
