@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let dir = ProcessInfo.processInfo.environment["VINYL_EXPORT_TV"] {
             SceneTheme.current = SceneTheme(rawValue: ProcessInfo.processInfo.environment["VINYL_THEME"] ?? "") ?? .warm
             SceneStyle.detailed = ProcessInfo.processInfo.environment["VINYL_DETAILED"] == "1"
+            SceneStyle.paintings = SceneStyle.detailed   // the TV hangs paintings on the wall
             let scale = Double(ProcessInfo.processInfo.environment["VINYL_EXPORT_SCALE"] ?? "") ?? 1
             PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir), pixelsPerPoint: CGFloat(scale))
             exit(0)

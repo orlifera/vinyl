@@ -187,7 +187,7 @@ extension PlaceholderPlates {
             // Wall art.
             // (On the TV the wall art is a painting slideshow, drawn by the app.)
             let frame = CGRect(x: 918, y: -40, width: 463, height: 277)
-            if !SceneStyle.detailed {
+            if !SceneStyle.paintings {
                 if night { backlitFloral(ctx, frame: frame) } else { mapPrint(ctx, frame: frame) }
             }
 

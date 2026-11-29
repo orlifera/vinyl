@@ -64,18 +64,35 @@ enum SceneTheme: String, CaseIterable {
 /// turntable (the TV, where it's seen bigger). Set by VINYL_DETAILED when exporting.
 enum SceneStyle {
     static var detailed = false
+    /// Paintings hang on the wall (drawn live), so the baked wall picture is left out.
+    static var paintings = false
 }
 
 enum PlaceholderPlates {
     /// Only the current scene's plates are kept (they're large).
-    private static var cache: (id: SceneID, plates: ScenePlates)?
+    private static var cache: (key: String, plates: ScenePlates)?
 
     static func plates(for id: SceneID, config: SceneConfig) -> ScenePlates {
-        if let c = cache, c.id == id { return c.plates }
+        let key = cacheKey(id)
+        if let c = cache, c.key == key { return c.plates }
         cache = nil
         let p = photoPlates(id, config) ?? placeholder(id, config)
-        cache = (id, p)
+        cache = (key, p)
         return p
+    }
+
+    /// Plates depend on the scene and on the drawing style.
+    static func cacheKey(_ id: SceneID) -> String {
+        "\(id.rawValue)|\(SceneTheme.current.rawValue)|\(SceneStyle.detailed)|\(SceneStyle.paintings)"
+    }
+
+    /// Switches the drawing style; cached plates and blank sleeves are redrawn on next use.
+    static func setStyle(theme: SceneTheme, detailed: Bool, paintings: Bool) {
+        SceneTheme.current = theme
+        SceneStyle.detailed = detailed
+        SceneStyle.paintings = paintings
+        cache = nil
+        stackPlaceholders = []
     }
 
     /// Forget cached plates (files were added or replaced).
