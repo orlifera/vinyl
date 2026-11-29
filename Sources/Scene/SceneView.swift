@@ -33,6 +33,10 @@ final class SceneView: NSView {
     private var zoom: CGFloat = 1
     /// Detailed room scenes: the moving tonearm, and where it should be.
     private var armLayer: ArmLayer?
+    /// Detailed room scenes: the volume fader's cap, and the volume it shows (nil = unknown).
+    private let faderCap = CALayer()
+    private var deck: DeckGeometry?
+    private var volume: Double?
     private var armPlaying = false
     private var armProgress: Double?
     private var content = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -68,6 +72,7 @@ final class SceneView: NSView {
         sleeve = nil
         record = nil
         armLayer = nil
+        deck = nil
         stack = []
         stackHolders = []
 
@@ -108,6 +113,13 @@ final class SceneView: NSView {
                               labelImage: artwork ?? plates.placeholderLabel, tint: config.tint)
         plate.addSublayer(rec.root)
         record = rec
+        if let d = plates.deck, !hideBackground {
+            deck = d
+            faderCap.contents = Self.faderCapImage
+            faderCap.bounds = CGRect(x: 0, y: 0, width: 14, height: 11)
+            plate.addSublayer(faderCap)
+            placeFaderCap(animated: false)
+        }
 
 
         addStack(config.stack ?? [], config: config)
@@ -162,6 +174,43 @@ final class SceneView: NSView {
         }
         stack = built
         stackHolders = holders
+    }
+
+    /// Output volume 0…1 (nil if unknown) for the fader cap.
+    func setVolume(_ level: Double?) {
+        volume = level
+        placeFaderCap(animated: !suspended)
+    }
+
+    private func placeFaderCap(animated: Bool) {
+        guard let d = deck else { return }
+        let v = CGFloat(volume ?? 0.5)
+        let x = d.volumeFrom.x + (d.volumeTo.x - d.volumeFrom.x) * v
+        let y = d.volumeFrom.y + (d.volumeTo.y - d.volumeFrom.y) * v
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        CATransaction.setAnimationDuration(0.25)
+        faderCap.position = space.point([Double(x / space.size.width), Double((y - 1) / space.size.height)])
+        faderCap.opacity = volume == nil ? 0.55 : 1
+        CATransaction.commit()
+    }
+
+    /// Silver cap with a dark centre line and a drop shadow (14 × 11 points).
+    private static let faderCapImage: CGImage = Raster.image(size: CGSize(width: 14, height: 11), scale: 3) { ctx in
+        ctx.setShadow(offset: CGSize(width: 1, height: 2), blur: 2, color: NSColor(white: 0, alpha: 0.5).cgColor)
+        ctx.setFillColor(NSColor(white: 0.32, alpha: 1).cgColor)
+        ctx.addPath(CGPath(roundedRect: CGRect(x: 1, y: 4, width: 12, height: 6), cornerWidth: 2, cornerHeight: 2, transform: nil))
+        ctx.fillPath()
+        ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        let top = CGRect(x: 1, y: 1, width: 12, height: 6)
+        ctx.saveGState()
+        ctx.addPath(CGPath(roundedRect: top, cornerWidth: 2, cornerHeight: 2, transform: nil)); ctx.clip()
+        Raster.linearGradient(ctx, from: CGPoint(x: 1, y: 0), to: CGPoint(x: 13, y: 0),
+                              colors: [NSColor(white: 0.6, alpha: 1), NSColor(white: 0.98, alpha: 1),
+                                       NSColor(white: 0.75, alpha: 1), NSColor(white: 0.55, alpha: 1)])
+        ctx.restoreGState()
+        ctx.setFillColor(NSColor(white: 0.12, alpha: 0.8).cgColor)
+        ctx.fill(CGRect(x: 6.5, y: 2, width: 1, height: 4))
     }
 
     /// Tonearm: on the record at `progress` (0…1, nil if unknown) while playing, else on its rest.

@@ -31,6 +31,12 @@ final class DesktopWindowController {
         self.nowPlaying = nowPlaying
 
         applyStyle()
+        SystemVolume.shared.start()
+        SystemVolume.shared.$level
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] level in self?.views.forEach { $0.setVolume(level) } }
+            .store(in: &cancellables)
         // Colours / detailed deck / paintings change the drawn plates: redraw every scene.
         settings.$theme.removeDuplicates().dropFirst().map { _ in () }
             .merge(with: settings.$detailedDeck.removeDuplicates().dropFirst().map { _ in () },
@@ -224,6 +230,7 @@ final class DesktopWindowController {
             view.setHistory(history, animated: false)
             view.setLowPowerPause(lowPowerPause)
             view.setZoom(settings.turntableSize.zoom)
+            view.setVolume(SystemVolume.shared.level)
             let st = nowPlaying.state
             view.setArm(playing: st.isPlaying, progress: st.duration > 0 ? st.elapsed() / st.duration : nil)
             view.load(scene: settings.scene)
