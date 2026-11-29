@@ -58,13 +58,32 @@ Click the record icon in the menu bar.
 |---|---|
 | Now playing | Cover, title, artist, progress, and the source app |
 | Scene | Listening Room / After Hours / Turntable |
+| Look → Colours | Warm (the original), Green, Wine or Gray |
+| Look → Size | Normal, Large or Close-up: the camera moves in on the sleeve and turntable |
+| Detailed turntable | Buttons, strobe dots, a volume fader that follows your Mac's output volume, and a tonearm that lifts to its rest when you pause and swings back onto the record when you play. Listening Room and After Hours |
+| Paintings on the wall | A public-domain painting by Van Gogh, Monet or Klimt, changing every 30 seconds. Listening Room and After Hours |
+| Text on the desktop | Song and artist, a progress bar, and time-synced lyrics, at the bottom of the screen |
 | Hide background | Shows only the turntable and sleeve; your own wallpaper shows through |
 | Pause spinning in Low Power Mode | On by default. Applies to Listening Room and After Hours |
 | Show on | All displays, or only the one with the menu bar |
 | Launch at login | Uses macOS Login Items. macOS may ask you to approve it |
 | Edit scene geometry… | Line the live layers up with your own photo plates (see below) |
 
-Your settings are kept across launches.
+Your settings are kept across launches. Everything under Look and Text starts off, so Vinyl
+looks as it always has until you turn something on.
+
+**Paintings** come from [Wikidata](https://www.wikidata.org) and
+[Wikimedia Commons](https://commons.wikimedia.org): public-domain works by Van Gogh, Monet and
+Klimt (paintings tagged as nudes are left out). Vinyl keeps up to 150 on disk
+(`~/Library/Caches/Vinyl`), rotates through them every 30 seconds and downloads a new one at
+most every 4 minutes.
+
+**Lyrics** come from [LRCLIB](https://lrclib.net), a free public lyrics database. When Lyrics is
+on, Vinyl sends the current song's title, artist, album and length there to look them up. That's
+the only time Vinyl contacts an outside service about your music.
+
+The live parts animate only while they move (the tonearm swinging, a new painting fading in, a
+lyric changing), so Vinyl stays at about 0% CPU between those.
 
 ## Your own photo plates
 
