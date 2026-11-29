@@ -23,8 +23,8 @@ struct ScenePlates {
     var lightingFilter: String? = nil
     /// True when built from the user's photo plates.
     var isPhoto = false
-    /// TV export: extra geometry for plates.json (arm pivot/length/angles, volume fader, wall art box).
-    var tvInfo: [String: Any] = [:]
+    /// Room scenes, detailed style: geometry of the live arm, fader and painting.
+    var deck: DeckGeometry? = nil
     /// TV export: the original wall picture, shown when there's no painting.
     var wallFallback: PlateImage? = nil
 }
@@ -656,7 +656,7 @@ extension PlaceholderPlates {
             json["background"] = ["file": "background.jpg", "frame": [0.0, 0.0, 1.0, 1.0]]
             if let pl = p.plinth { json["plinth"] = place(pl.image, pl.frame, "plinth.png") }
             json["foregrounds"] = p.foregrounds.enumerated().map { place($1.image, $1.frame, "foreground\($0).png") }
-            for (k, v) in p.tvInfo { json[k] = v }
+            for (k, v) in p.deck?.plateJSON() ?? [:] { json[k] = v }
             if let w = p.wallFallback { json["wallFallback"] = place(w.image, w.frame, "wall.png") }
             if let l = p.lighting {
                 var entry = place(l.image, l.frame, "lighting.png")

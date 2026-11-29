@@ -53,17 +53,8 @@ extension PlaceholderPlates {
                 let frame = CGRect(x: 918, y: -40, width: 463, height: 277)
                 if night { backlitFloral(ctx, frame: frame) } else { mapPrint(ctx, frame: frame) }
             }, frame: normalized(wallFrame))
-            // The TV draws the moving arm itself (in 3D, at any angle); export its geometry.
-            let g = armGeometry
-            func n(_ p: CGPoint) -> [Double] { [Double(p.x / plateW), Double(p.y / plateH)] }
-            plates.tvInfo = [
-                "arm": ["ground": n(armGround), "pivotHeight": Double(armPivotHeight), "recordHeight": Double(armRecordHeight),
-                        "squash": Double(g.squash), "length": Double(g.length), "angle0": Double(g.angle0),
-                        "rest": Double(armRestAngle)],
-                "volume": ["from": n(volumeFrom), "to": n(volumeTo)],
-                "wallArt": ["box": [Double(wallArtBox.minX / plateW), Double(wallArtBox.minY / plateH),
-                                    Double(wallArtBox.width / plateW), Double(wallArtBox.height / plateH)]],
-            ]
+            // The arm, fader and painting are drawn live (Mac scene, TV); this is their geometry.
+            plates.deck = deskDeckGeometry
         }
         return plates
     }
@@ -80,6 +71,14 @@ extension PlaceholderPlates {
     private static let volumeFrom = CGPoint(x: 1058, y: 729), volumeTo = CGPoint(x: 1160, y: 729)
     /// Where the TV hangs the painting (it sizes the frame to each painting inside this box).
     private static let wallArtBox = CGRect(x: 640, y: 80, width: 640, height: 420)
+
+    /// Live deck parts of the room scenes (detailed style).
+    static var deskDeckGeometry: DeckGeometry {
+        let g = armGeometry
+        return DeckGeometry(arm: .init(ground: armGround, pivotHeight: armPivotHeight, recordHeight: armRecordHeight,
+                                       squash: g.squash, length: g.length, angle0: g.angle0, rest: armRestAngle),
+                            volumeFrom: volumeFrom, volumeTo: volumeTo, wallArt: wallArtBox)
+    }
 
     /// The arm in the deck's plane (the view squashes depth by platterRY/platterRX): its length
     /// from pivot to stylus, and its angle as drawn on the record.
