@@ -18,6 +18,8 @@ final class DesktopWindowController {
     private var isPlaying = false
     /// While playing, the tonearm follows the song (checked every few seconds).
     private var armTimer: Timer?
+    /// The current painting, framed (shared by every display).
+    private var framedPainting: CGImage?
     private var lowPowerPause = false
 
     // System-wide reasons nothing is visible.
@@ -31,6 +33,22 @@ final class DesktopWindowController {
         self.nowPlaying = nowPlaying
 
         applyStyle()
+        updatePaintingService()
+        settings.$paintings.combineLatest(settings.$scene, settings.$hideBackground)
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updatePaintingService() }
+            .store(in: &cancellables)
+        PaintingService.shared.$current
+            .receive(on: DispatchQueue.global(qos: .utility))
+            .map { cur in cur.map { PaintingFrame.render($0.image, caption: $0.painting.artist.isEmpty ? nil : $0.painting.caption,
+                                                         box: PlaceholderPlates.deskDeckGeometry.wallArt) } }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] framed in
+                self?.framedPainting = framed
+                self?.views.forEach { $0.setPainting(framed) }
+            }
+            .store(in: &cancellables)
         SystemVolume.shared.start()
         SystemVolume.shared.$level
             .removeDuplicates()
@@ -126,6 +144,12 @@ final class DesktopWindowController {
 
         observeSystem()
         rebuild()
+    }
+
+    /// Paintings are fetched only while a room scene with paintings is showing.
+    private func updatePaintingService() {
+        PaintingService.shared.enabled = settings.paintings && SceneFeatures.deckExtrasAvailable(
+            scene: settings.scene, hideBackground: settings.hideBackground, isPhoto: SceneFeatures.hasPhotoPlates(settings.scene))
     }
 
     private func updateArm() {
@@ -231,6 +255,7 @@ final class DesktopWindowController {
             view.setLowPowerPause(lowPowerPause)
             view.setZoom(settings.turntableSize.zoom)
             view.setVolume(SystemVolume.shared.level)
+            view.setPainting(framedPainting)
             let st = nowPlaying.state
             view.setArm(playing: st.isPlaying, progress: st.duration > 0 ? st.elapsed() / st.duration : nil)
             view.load(scene: settings.scene)

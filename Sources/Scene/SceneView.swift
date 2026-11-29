@@ -36,6 +36,11 @@ final class SceneView: NSView {
     /// Detailed room scenes: the volume fader's cap, and the volume it shows (nil = unknown).
     private let faderCap = CALayer()
     private var deck: DeckGeometry?
+    /// Room scenes with paintings: the framed painting (shared image, nil = none yet) over the
+    /// scene's original wall picture, which shows when there's no painting.
+    private let paintingLayer = CALayer()
+    private var wallFallbackLayer: CALayer?
+    private var paintingImage: CGImage?
     private var volume: Double?
     private var armPlaying = false
     private var armProgress: Double?
@@ -73,6 +78,7 @@ final class SceneView: NSView {
         record = nil
         armLayer = nil
         deck = nil
+        wallFallbackLayer = nil
         stack = []
         stackHolders = []
 
@@ -96,6 +102,15 @@ final class SceneView: NSView {
         layer?.backgroundColor = hideBackground ? NSColor.clear.cgColor : NSColor.black.cgColor
         if !hideBackground {
             add(image: plates.background, frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        if SceneStyle.paintings, !hideBackground, !plates.isPhoto, id.isPerspective {
+            if let w = plates.wallFallback { wallFallbackLayer = add(image: w.image, frame: w.frame) }
+            let box = PlaceholderPlates.deskDeckGeometry.wallArt.insetBy(dx: -PaintingFrame.margin, dy: -PaintingFrame.margin)
+            paintingLayer.frame = space.rect(CGRect(x: box.minX / space.size.width, y: box.minY / space.size.height,
+                                                    width: box.width / space.size.width, height: box.height / space.size.height))
+            paintingLayer.actions = RecordLayer.noActions
+            plate.addSublayer(paintingLayer)
+            showPainting(animated: false)
         }
 
         if let s = config.sleeve {
@@ -174,6 +189,26 @@ final class SceneView: NSView {
         }
         stack = built
         stackHolders = holders
+    }
+
+    /// The framed painting from PaintingFrame.render (nil: the original wall picture).
+    func setPainting(_ framed: CGImage?) {
+        paintingImage = framed
+        showPainting(animated: !suspended)
+    }
+
+    private func showPainting(animated: Bool) {
+        if animated, paintingLayer.contents != nil || paintingImage != nil {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 1.2
+            paintingLayer.add(fade, forKey: "fade")
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        paintingLayer.contents = paintingImage
+        wallFallbackLayer?.isHidden = paintingImage != nil
+        CATransaction.commit()
     }
 
     /// Output volume 0…1 (nil if unknown) for the fader cap.
@@ -297,13 +332,15 @@ final class SceneView: NSView {
         spin = nil
     }
 
-    private func add(image: CGImage, frame: CGRect, filter: String? = nil) {
+    @discardableResult
+    private func add(image: CGImage, frame: CGRect, filter: String? = nil) -> CALayer {
         let l = CALayer()
         l.frame = space.rect(frame)
         l.contents = image
         if let filter { l.compositingFilter = CIFilter(name: filter) }
         l.actions = RecordLayer.noActions
         plate.addSublayer(l)
+        return l
     }
 
     override func layout() {

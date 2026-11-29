@@ -63,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             // VINYL_SNAPSHOT_ARM=1: then pretend playback starts, and shoot mid-swing and after landing.
             let armDemo = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_ARM"] != nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            let delay = Double(ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_DELAY"] ?? "") ?? 3
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 shoot("")
                 guard armDemo, let views = self?.desktop?.viewsForSnapshot else { exit(0) }
                 // The desktop is usually covered by windows (suspended); animate anyway for the demo.
