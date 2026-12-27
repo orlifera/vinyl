@@ -4,6 +4,7 @@ build/
 *.xcodeproj/xcuserdata/
 .DS_Store
 site/dist/
+site/dist-old/
 
 # Windows (.NET)
 windows/**/bin/

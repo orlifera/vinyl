@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 TAG="${1:-latest}"
 OUT=site/dist
-SITE_URL="${SITE_URL:-https://vinyl-for-friends.netlify.app}"   # the address search engines should list; no trailing slash
+SITE_URL="${SITE_URL:-https://vinyl-desktop.netlify.app}"   # the address search engines should list; no trailing slash
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 gh release download "$TAG" --dir "$OUT" \
@@ -45,4 +45,4 @@ done
 cp site/*.webp site/*.woff2 site/icon.png site/apple-touch-icon.png site/share.jpg site/_headers site/spotify-callback.html "$OUT/"
 
 [ "${DRY_RUN:-}" = 1 ] && exit 0
-netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-9e5de61b-c0e2-4245-89bd-b3277fc7a521}"
+netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-bfa0f05e-e6ac-4f99-a034-de212ef87ec5}"

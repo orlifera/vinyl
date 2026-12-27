@@ -110,7 +110,9 @@ You need Xcode 15 or later, or the Command Line Tools with Swift 5.9.
 
 ### The landing page
 
-<https://vinyl-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`. `SITE_URL` sets the address the page gives to search engines.
+<https://vinyl-desktop.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`. `SITE_URL` sets the address the page gives to search engines.
+
+The old address, `vinyl-for-friends.netlify.app`, redirects there. Keep it: the Fire TV app signs in to Spotify through its `spotify-callback.html`. `scripts/deploy-old-address.sh` publishes it.
 
 ## License and credits
 
