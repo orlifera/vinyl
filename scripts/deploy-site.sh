@@ -2,7 +2,7 @@
 # Publish the friends landing page (site/) to Netlify with the newest CI build.
 #   scripts/deploy-site.sh            # uses the rolling "latest" release
 #   scripts/deploy-site.sh v1.0.0     # or a tagged release
-# Needs: gh (signed in, works with the private repo) and netlify (signed in, site linked).
+# Needs: gh (signed in) and netlify (signed in, site linked).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
