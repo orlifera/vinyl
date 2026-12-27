@@ -3,17 +3,134 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vinyl</title>
-<meta name="description" content="Vinyl puts a turntable on your Mac or Windows desktop. Whatever's playing in Spotify or Apple Music lands on the sleeve, and the record spins while the music plays.">
-<meta name="robots" content="noindex">
-<meta property="og:title" content="Vinyl: a turntable on your desktop">
-<meta property="og:description" content="Whatever's playing in Spotify or Apple Music lands on the sleeve, and the record spins while the music plays.">
-<meta property="og:image" content="scene-after-hours.jpg">
-<link rel="icon" href="icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Vinyl: Live Turntable Wallpaper for Mac and Windows</title>
+<meta name="description" content="A free record player for your desktop. Vinyl shows the album playing in Spotify or Apple Music on a spinning turntable, as live wallpaper for Mac and Windows.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="__SITE_URL__/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vinyl">
+<meta property="og:url" content="__SITE_URL__/">
+<meta property="og:title" content="Vinyl: Live Turntable Wallpaper for Mac and Windows">
+<meta property="og:description" content="A free record player for your desktop. Vinyl shows the album playing in Spotify or Apple Music on a spinning turntable, as live wallpaper for Mac and Windows.">
+<meta property="og:image" content="__SITE_URL__/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A turntable on a wooden desk at night, with the album that is playing on a stand beside it">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1b120c">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/webp" href="scene-after-hours.webp" imagesrcset="scene-after-hours-1000.webp 1000w, scene-after-hours.webp 2000w" imagesizes="(max-width: 1072px) calc(100vw - 32px), 1040px" fetchpriority="high">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "__SITE_URL__/#site",
+   "url": "__SITE_URL__/",
+   "name": "Vinyl",
+   "inLanguage": "en"
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "__SITE_URL__/#app",
+   "name": "Vinyl",
+   "url": "__SITE_URL__/",
+   "description": "A free record player for your desktop. Vinyl shows the album playing in Spotify or Apple Music on a spinning turntable, as live wallpaper for Mac and Windows.",
+   "applicationCategory": "MultimediaApplication",
+   "operatingSystem": "macOS 14 or later, Windows 10, Windows 11",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "isAccessibleForFree": true,
+   "downloadUrl": "__SITE_URL__/#install",
+   "license": "https://github.com/orlifera/vinyl/blob/main/LICENSE",
+   "sameAs": "https://github.com/orlifera/vinyl",
+   "image": "__SITE_URL__/share.jpg",
+   "screenshot": [
+    "__SITE_URL__/scene-after-hours.webp",
+    "__SITE_URL__/scene-listening-room.webp",
+    "__SITE_URL__/scene-turntable.webp"
+   ],
+   "featureList": [
+    "Shows the album playing in Spotify or Apple Music",
+    "Record spins at 33⅓ rpm while music plays",
+    "Three scenes: Listening Room, After Hours and Turntable",
+    "Works on every display",
+    "Uses your own photos as the room"
+   ],
+   "author": {
+    "@type": "Person",
+    "name": "Orlando Ferazzani",
+    "url": "https://github.com/orlifera"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "__SITE_URL__/#questions",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is Vinyl?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Vinyl is a free app that turns your desktop wallpaper into a record player. The album you are playing appears on the sleeve and on the record’s label, and the record spins while the music plays."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it work with Spotify and Apple Music?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with the desktop apps of both. There is no account to connect, and it doesn’t matter whether you pay for Spotify. Music playing in a browser tab doesn’t show up."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which Macs and PCs can run it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Any Mac with macOS 14 Sonoma or later, Apple silicon or Intel, and any PC with Windows 11 or Windows 10 version 2004 or later, including Arm."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Will a live wallpaper slow my computer down or drain the battery?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Vinyl is built not to. Your computer’s graphics turn the record, so the app itself barely touches the CPU. It stops when the screen sleeps, when a window covers the desktop and, unless you change it, in Low Power Mode."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is it really free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. There are no ads, no purchases and no tracking, and the source code is on GitHub under the MIT license."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is there a version for TV?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "There is one for Fire TV and Android TV that you build yourself. The instructions are on GitHub."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<script>document.documentElement.classList.add('js')</script>
 <style>
+  @font-face { font-family: Fraunces; src: url(fraunces.woff2) format("woff2"); font-weight: 400 600; font-display: swap; }
+  @font-face { font-family: Fraunces; src: url(fraunces-italic.woff2) format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
+  @font-face { font-family: Inter; src: url(inter.woff2) format("woff2"); font-weight: 400 600; font-display: swap; }
   :root {
     --bg: #1b120c;
     --bg-2: #24180f;
@@ -242,21 +359,26 @@
   .dl { display: flex; gap: 10px; flex-wrap: wrap; }
   [data-os-panel][hidden] { display: none; }
 
+  /* Questions */
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 72px; margin-top: 56px; }
+  .faq p { color: var(--ink-soft); margin: 8px 0 0; }
+
+  footer a { color: var(--ink-soft); }
   footer { padding: 36px 0 48px; color: var(--ink-mute); font-size: 14px; border-top: 1px solid var(--line); }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
   /* Reveal on scroll */
-  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
-  .reveal.in { opacity: 1; transform: none; }
+  .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .js .reveal.in { opacity: 1; transform: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .spinning, .disc.ramp, .eq i { animation: none; }
-    .reveal { opacity: 1; transform: none; transition: none; }
+    .js .reveal { opacity: 1; transform: none; transition: none; }
     html { scroll-behavior: auto; }
   }
   @media (max-width: 900px) {
     section { padding: 80px 0; }
-    .steps, .grid { grid-template-columns: 1fr; }
+    .steps, .grid, .faq { grid-template-columns: 1fr; }
     .split, .install-grid { grid-template-columns: 1fr; gap: 48px; }
     .split .menu-shot { order: 2; }
     nav .links { display: none; }
@@ -273,18 +395,19 @@
 
 <nav>
   <div class="wrap">
-    <a class="brand" href="#"><img src="icon.png" alt="">Vinyl</a>
+    <a class="brand" href="#"><img src="icon.png" width="30" height="30" alt="">Vinyl</a>
     <div class="links">
       <a href="#how">How it works</a>
       <a href="#scenes">Scenes</a>
       <a href="#install">Install</a>
+      <a href="#questions">Questions</a>
     </div>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <div class="kicker">For your Mac or PC desktop</div>
+    <div class="kicker">Live wallpaper for Mac and Windows</div>
     <h1>Put a record player<br>on your <em>desktop</em>.</h1>
     <p class="lead">Vinyl turns your wallpaper into a little listening room. Whatever’s playing in Spotify or Apple Music lands on the sleeve, and the record spins along with it.</p>
     <div class="actions">
@@ -297,7 +420,7 @@
         Download for Windows
       </a>
     </div>
-    <div class="meta">Free · macOS 14 or later, or Windows 10/11 · <a href="#install">Install help</a></div>
+    <div class="meta">Free and open source · macOS 14 or later, or Windows 10/11 · <a href="#install">Install help</a></div>
 
     <div class="screen">
       <div class="menubar" aria-hidden="true">
@@ -308,10 +431,12 @@
         <div class="art"></div>
         <div><b>Night Bus <span class="eq"><i></i><i></i><i></i></span></b><small>Marlowe · Spotify</small></div>
       </div>
-      <img src="scene-after-hours.jpg" width="2000" height="1293" alt="A Mac desktop showing Vinyl's After Hours scene: a warm room at night with a turntable on a wooden desk, the album Night Bus on the sleeve stand and a stack of recent records beside it.">
+      <img src="scene-after-hours.webp" srcset="scene-after-hours-1000.webp 1000w, scene-after-hours.webp 2000w" sizes="(max-width: 1072px) calc(100vw - 32px), 1040px" fetchpriority="high" width="2000" height="1293" alt="A Mac desktop showing Vinyl's After Hours scene: a warm room at night with a turntable on a wooden desk, the album Night Bus on the sleeve stand and a stack of recent records beside it.">
     </div>
   </div>
 </header>
+
+<main>
 
 <section id="how">
   <div class="wrap">
@@ -370,17 +495,17 @@
       </div>
     </div>
     <div class="stage reveal">
-      <img src="scene-listening-room.jpg" loading="lazy" alt="Listening Room: a bright daytime room with a turntable and the album Saltwater on the sleeve stand.">
-      <img src="scene-after-hours.jpg" class="on" loading="lazy" alt="After Hours: the same room at night, lit by a lamp, with recent records stacked beside the turntable.">
-      <img src="scene-turntable.jpg" loading="lazy" alt="Turntable: an overhead view of the turntable and sleeve on a wooden desk, with sunlight falling across it.">
+      <img src="scene-listening-room.webp" srcset="scene-listening-room-1000.webp 1000w, scene-listening-room.webp 1400w" sizes="(max-width: 1120px) calc(100vw - 32px), 1088px" width="1400" height="905" loading="lazy" alt="Listening Room: a bright daytime room with a turntable and the album Saltwater on the sleeve stand.">
+      <img src="scene-after-hours.webp" srcset="scene-after-hours-1000.webp 1000w, scene-after-hours.webp 2000w" sizes="(max-width: 1120px) calc(100vw - 32px), 1088px" width="2000" height="1293" class="on" loading="lazy" alt="After Hours: the same room at night, lit by a lamp, with recent records stacked beside the turntable.">
+      <img src="scene-turntable.webp" srcset="scene-turntable-1000.webp 1000w, scene-turntable.webp 1400w" sizes="(max-width: 1120px) calc(100vw - 32px), 1088px" width="1400" height="905" loading="lazy" alt="Turntable: an overhead view of the turntable and sleeve on a wooden desk, with sunlight falling across it.">
     </div>
-    <p class="caption" id="caption"></p>
+    <p class="caption" id="caption"><b>After Hours.</b> The same room at night, lit by a lamp. Your recent albums stack up beside the turntable.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap split">
-    <div class="menu-shot reveal"><img src="menu.png" width="600" height="896" alt="Vinyl's menu bar panel: now playing, scene picker, Hide background, Pause spinning in Low Power Mode, display options, Launch at login and Edit scene geometry."></div>
+    <div class="menu-shot reveal"><img src="menu.webp" loading="lazy" width="600" height="896" alt="Vinyl's menu bar panel: now playing, scene picker, Hide background, Pause spinning in Low Power Mode, display options, Launch at login and Edit scene geometry."></div>
     <div>
       <div class="kicker reveal">Lives in your menu bar or taskbar</div>
       <h2 class="reveal">Out of the way, <em>one click</em> away.</h2>
@@ -438,7 +563,7 @@
     <div>
       <div class="kicker reveal">Get it</div>
       <h2 class="reveal">Ready in <em>a minute</em>.</h2>
-      <p class="lead reveal" style="margin:18px 0 32px">Free, for friends. Works on any Mac running macOS 14 Sonoma or later, and on Windows 10 or 11.</p>
+      <p class="lead reveal" style="margin:18px 0 32px">Free and open source. Works on any Mac running macOS 14 Sonoma or later, and on Windows 10 or 11.</p>
       <div class="reveal" data-os-panel="mac">
         <a class="cta" href="Vinyl.zip" download>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
@@ -451,7 +576,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
           Download for Windows
         </a>
-        <div class="meta">Vinyl-win-x64.zip · WIN_SIZE_MB MB · On a Surface or other Arm PC, get the <a href="Vinyl-win-arm64.zip" download>Arm64 version</a> (ARM_SIZE_MB MB) · New: tell me if anything looks off</div>
+        <div class="meta">Vinyl-win-x64.zip · WIN_SIZE_MB MB · On a Surface or other Arm PC, get the <a href="Vinyl-win-arm64.zip" download>Arm64 version</a> (ARM_SIZE_MB MB) · New: <a href="https://github.com/orlifera/vinyl/issues">tell me if anything looks off</a></div>
       </div>
     </div>
     <div>
@@ -462,7 +587,7 @@
       <div data-os-panel="mac">
         <ol class="how">
           <li class="reveal"><span>Unzip the download and drag <b>Vinyl.app</b> into <b>Applications</b>.</span></li>
-          <li class="reveal"><span>The first time, <b>right-click Vinyl → Open</b>, then click <b>Open</b>. It’s a friends-only build, so Apple hasn’t reviewed it.</span></li>
+          <li class="reveal"><span>The first time, <b>right-click Vinyl → Open</b>, then click <b>Open</b>. macOS asks because the app isn’t notarized by Apple.</span></li>
           <li class="reveal"><span>No Open button on macOS 15 or later? Try opening it once, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</span></li>
           <li class="reveal"><span>When your Mac asks whether Vinyl can control Spotify or Music, click <b>Allow</b>. Then press play.</span></li>
         </ol>
@@ -471,7 +596,7 @@
       <div data-os-panel="win" hidden>
         <ol class="how">
           <li class="reveal in"><span>Right-click the download, choose <b>Extract All…</b>, and put the <b>Vinyl</b> folder somewhere it can stay, like your Documents.</span></li>
-          <li class="reveal in"><span>Open the folder and double-click <b>Vinyl.exe</b>. If Windows says it protected your PC, click <b>More info → Run anyway</b>. It’s a friends-only build, so it isn’t signed.</span></li>
+          <li class="reveal in"><span>Open the folder and double-click <b>Vinyl.exe</b>. If Windows says it protected your PC, click <b>More info → Run anyway</b>. Windows asks because the app isn’t signed.</span></li>
           <li class="reveal in"><span>Click the little record in the taskbar’s corner (it may be hiding under the <b>^</b> arrow). Turn on <b>Launch at login</b> there.</span></li>
           <li class="reveal in"><span>Press play in <b>Spotify</b> or <b>Apple Music</b>. There’s nothing to allow.</span></li>
         </ol>
@@ -481,9 +606,26 @@
   </div>
 </section>
 
+<section id="questions">
+  <div class="wrap">
+    <div class="kicker reveal">Questions</div>
+    <h2 class="reveal">Good to <em>know</em>.</h2>
+    <div class="faq">
+      <div class="reveal"><h3>What is Vinyl?</h3><p>Vinyl is a free app that turns your desktop wallpaper into a record player. The album you are playing appears on the sleeve and on the record’s label, and the record spins while the music plays.</p></div>
+      <div class="reveal"><h3>Does it work with Spotify and Apple Music?</h3><p>Yes, with the desktop apps of both. There is no account to connect, and it doesn’t matter whether you pay for Spotify. Music playing in a browser tab doesn’t show up.</p></div>
+      <div class="reveal"><h3>Which Macs and PCs can run it?</h3><p>Any Mac with macOS 14 Sonoma or later, Apple silicon or Intel, and any PC with Windows 11 or Windows 10 version 2004 or later, including Arm.</p></div>
+      <div class="reveal"><h3>Will a live wallpaper slow my computer down or drain the battery?</h3><p>Vinyl is built not to. Your computer’s graphics turn the record, so the app itself barely touches the CPU. It stops when the screen sleeps, when a window covers the desktop and, unless you change it, in Low Power Mode.</p></div>
+      <div class="reveal"><h3>Is it really free?</h3><p>Yes. There are no ads, no purchases and no tracking, and the source code is on GitHub under the MIT license.</p></div>
+      <div class="reveal"><h3>Is there a version for TV?</h3><p>There is one for Fire TV and Android TV that you build yourself. The <a href="https://github.com/orlifera/vinyl/tree/main/firetv#readme">instructions are on GitHub</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
 <footer>
   <div class="wrap">
-    <span>Vinyl · made for friends</span>
+    <span>Vinyl · <a href="https://github.com/orlifera/vinyl">Source code on GitHub</a> · <a href="https://github.com/orlifera/vinyl/blob/main/LICENSE">MIT license</a></span>
     <span>Album covers shown are made up. Not affiliated with Spotify or Apple.</span>
   </div>
 </footer>
@@ -491,7 +633,7 @@
 <script>
   // Scene switcher
   (function () {
-    var tabs = document.querySelectorAll('.tab');
+    var tabs = document.querySelectorAll('.tab[data-i]');
     var imgs = document.querySelectorAll('.stage img');
     var cap = document.getElementById('caption');
     var text = [

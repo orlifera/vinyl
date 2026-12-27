@@ -110,7 +110,7 @@ You need Xcode 15 or later, or the Command Line Tools with Swift 5.9.
 
 ### The landing page
 
-<https://vinyl-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`.
+<https://vinyl-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`. `SITE_URL` sets the address the page gives to search engines.
 
 ## License and credits
 
@@ -118,6 +118,7 @@ Vinyl is under the [MIT license](LICENSE).
 
 - Wood and plaster textures: [Poly Haven](https://polyhaven.com), CC0. See [the list](Assets/Textures/CREDITS.md).
 - The TV app's QR code comes from the [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki, MIT.
+- The landing page uses the fonts [Fraunces](https://github.com/undercasetype/Fraunces) and [Inter](https://github.com/rsms/inter), SIL Open Font License.
 - The scenes and the icon are drawn in code for this project.
 
 Vinyl is a personal project, not affiliated with Spotify or Apple.
