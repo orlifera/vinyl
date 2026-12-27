@@ -1,54 +1,52 @@
+<div align="center">
+
+<img src="site/icon.png" width="112" alt="">
+
 # Vinyl
 
-A turntable on your Mac desktop. Vinyl replaces the wallpaper with an animated scene. The album
-that's playing in **Spotify** or **Apple Music** shows up on the record sleeve and the record
-label. The record spins while music plays and eases to a stop when you pause.
+**A turntable on your desktop that plays along with your music.**
 
-- Three scenes: **Listening Room** (day), **After Hours** (night; your recent albums pile up
-  beside the turntable) and **Turntable** (overhead).
-- No login and no API keys. It reads whichever player is running and never launches one itself.
-- A menu bar app with no Dock icon. The menu shows now playing, the scene switcher, Hide
-  background, Low Power Mode pause, Show on (all or main display), Launch at login, Edit scene
-  geometry… and Quit.
-- Light on resources. Spinning runs as a Core Animation animation, with ~0% app CPU at speed.
-  Spinning pauses when the screen sleeps or locks, or when the desktop is covered.
+The album you are listening to in Spotify or Apple Music appears on the sleeve and the record.<br>
+Native Swift on the Mac, with versions for Windows and Fire TV.
 
-Requires macOS 14 Sonoma or later. Universal binary (Apple Silicon + Intel).
+[**Download**](https://github.com/orlifera/vinyl/releases/tag/latest) · [Using it](#using-it) · [Windows](docs/windows.md) · [Fire TV](firetv/README.md) · [Privacy](#privacy) · [Build it](#build-it)
 
-**Windows:** a port with the same scenes, menu and options lives in [`windows/`](windows/). See
-[Windows](#windows) below.
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF) ![MIT license](https://img.shields.io/badge/license-MIT-3DA639)
 
-**TV:** a Fire TV / Android TV version lives in [`firetv/`](firetv/). It shows what a speaker
-on the home network is playing (AirPlay from an iPhone, e.g. Apple Music) or a Spotify account.
+<img src="site/scene-after-hours.jpg" alt="The After Hours scene: a turntable on a wooden desk, lit by a lamp, with an album on a stand">
+
+</div>
+
+Vinyl replaces your wallpaper with an animated scene, under your icons and on every Space. The record spins while music plays and eases to a stop when you pause.
+
+## Why you might like it
+
+- **It just follows along.** Vinyl reads whichever player is running and never opens one itself.
+- **Light on your Mac.** At full speed the spin uses about 0% app CPU. It pauses when the screen sleeps or locks, or when windows cover the desktop.
+- **Out of the way.** A menu bar icon, no Dock icon.
+- **Your own room.** Swap the drawn scenes for [your own photos](#your-own-photo-plates).
+- **Yours.** No account, no API keys, no tracking.
+
+## Scenes
+
+| | |
+|---|---|
+| **Listening Room**<br>Daylight | <img src="site/scene-listening-room.jpg" alt="The Listening Room scene in daylight"> |
+| **After Hours**<br>Night. Your recent albums pile up beside the turntable | <img src="site/scene-after-hours.jpg" alt="The After Hours scene at night"> |
+| **Turntable**<br>Seen from above | <img src="site/scene-turntable.jpg" alt="The Turntable scene from above"> |
 
 ## Install
 
-### Download
+1. Download [`Vinyl.zip`](https://github.com/orlifera/vinyl/releases/download/latest/Vinyl.zip), unzip it and drag Vinyl into Applications.
+2. Open it. macOS will stop it, because the app is not notarized by Apple. Allow it in **System Settings > Privacy & Security > Open Anyway**.
+3. When macOS asks whether Vinyl can control Spotify or Music, click **Allow**. If you clicked Don't Allow, the menu has an *Allow access to …* line that opens the right settings page.
 
-1. Get `Vinyl.zip` from the [Releases](../../releases) page. `latest` is the newest build from
-   `main`; tagged versions are listed too.
-2. Unzip it and drag **Vinyl.app** into **Applications**.
-3. **First launch:** the app isn't notarized, so **right-click → Open**, then click **Open**.
-   On macOS 15+, if there's no Open button: try opening it once, then go to **System Settings →
-   Privacy & Security** and click **Open Anyway**. Alternatively, run:
-   `xattr -dr com.apple.quarantine /Applications/Vinyl.app`
-4. When macOS asks whether **Vinyl can control Spotify / Music**, click **Allow**. If you
-   clicked Don't Allow, the menu shows *Allow access to …*, which opens the right settings page.
-5. Optional: turn on **Launch at login** in the menu.
+This is the newest build from `main`. After an update macOS may ask about Spotify and Music again.
 
-### Build it yourself
-
-Needs Xcode 15+ (or the Command Line Tools with Swift 5.9+).
-
-```sh
-scripts/build-app.sh            # → build/Vinyl.app (release, universal, ad-hoc signed)
-scripts/build-app.sh --install  # also copies it to /Applications and launches it
-```
-
-After that, open Vinyl from Applications, Launchpad or Spotlight like any app.
-
-> **Ad-hoc signing:** every rebuild counts as a new app to macOS's privacy system, so the
-> "control Spotify/Music" prompt can come back after updates. Click Allow again.
+| Also for | |
+|---|---|
+| **Windows** 10 (2004+) and 11 | [x64](https://github.com/orlifera/vinyl/releases/download/latest/Vinyl-win-x64.zip) or [Arm64](https://github.com/orlifera/vinyl/releases/download/latest/Vinyl-win-arm64.zip). See [Vinyl for Windows](docs/windows.md). |
+| **Fire TV and Android TV** | Build it yourself. It shows what a speaker on your network or a Spotify account is playing. See [Vinyl for Fire TV](firetv/README.md). |
 
 ## Using it
 
@@ -66,6 +64,8 @@ Click the record icon in the menu bar.
 
 Your settings are kept across launches.
 
+<img src="site/menu.png" width="300" alt="The Vinyl menu, with the scenes and options">
+
 ## Your own photo plates
 
 The scenes are drawn in code, with CC0 photo textures for the wood and plaster. To make them
@@ -82,136 +82,42 @@ photographic, generate your own room photos and drop them in. You don't need to 
 [`Assets/PROMPTS.md`](Assets/PROMPTS.md) has image-generation prompts for each scene and a
 walkthrough for making the extra layers.
 
-## How it works
+## Privacy
 
-- **Desktop:** one borderless window per screen at the desktop window level (under your icons),
-  on all Spaces. Each scene is a stack of Core Animation layers: background → sleeve (warped to
-  four corners with a homography) → turntable → record (tilted into an ellipse; it spins, and a
-  fixed sheen layer stays still above it) → stack → foreground → lighting (multiply) →
-  vignette and grain.
-- **Spin:** a display link eases the record up to 33⅓ rpm over 0.8 s, or down over 1.2 s. At
-  full speed it hands off to an endless Core Animation rotation, so the app does no per-frame
-  work.
-- **Now playing:**
-  - Spotify: `com.spotify.client.PlaybackStateChanged` notifications. Artwork comes from
-    Spotify's artwork URL (the highest resolution available).
-  - Music: `com.apple.Music.playerInfo` notifications. Artwork is the track's embedded art,
-    or the iTunes Search API at 1000 px if there's none.
-  - Position is checked with AppleScript, only while an app is already running.
-  - When both apps are playing, the one that started most recently wins.
-  - Artwork is cached in `~/Library/Caches/local.vinyl.desktop/`.
+- Your settings and the album covers it has shown stay on your computer. Vinyl has no server.
+- On the Mac, macOS asks before Vinyl reads what Spotify or Music is playing.
+- Spotify covers are downloaded from Spotify. When a cover is missing, or too small on Windows, Vinyl sends the artist and album (or song) name to Apple's iTunes Search to find one.
+- The Fire TV version can sign in to Spotify if you want it to. It can only see what is playing, and the sign-in stays on the TV.
 
-### Project layout
+## Build it
 
-```
-Sources/
-  App/            VinylApp.swift: menu bar UI, app delegate
-  Desktop/        Desktop windows, sleep/lock/occlusion handling
-  Scene/          SceneView, record/sleeve layers, scene.json model, drawn plates, asset loading
-  Calibration/    "Edit scene geometry…" window
-  NowPlaying/     Spotify + Music bridges, artwork cache, NowPlayingService
-  Settings/       UserDefaults-backed settings, launch at login
-Assets/
-  Scenes/<scene>/scene.json   live-layer geometry for each built-in scene
-  Textures/                   CC0 wood/plaster photo textures (Poly Haven)
-  PROMPTS.md                  prompts + workflow for photo plates
-Resources/        Info.plist, entitlements, AppIcon.icns
-scripts/          build-app.sh, make-icon.swift
-.github/workflows/build.yml   CI: build, zip, artifact, release
-```
-
-### Debug switches
-
-Set these environment variables when launching `Vinyl.app/Contents/MacOS/Vinyl` from a terminal:
-
-| Variable | Effect |
-|---|---|
-| `VINYL_TRACE_SPIN=1` | Logs spin ramps, now-playing changes, suspend/resume |
-| `VINYL_SIMULATE_LOW_POWER=1` | Pretends Low Power Mode is on |
-| `VINYL_DUMP_PLATES=<dir>` | Writes every scene's drawn plates as PNGs, then quits |
-| `VINYL_CALIBRATE=1` | Opens the scene geometry window at launch |
-| `VINYL_PREVIEW_MENU=1` | Shows the menu panel in a normal window |
-
-## Windows
-
-A port of the Mac app for Windows 10 (2004+) and 11, x64 and Arm64. Same scenes, the same
-scene.json files and textures (`Assets/` is shared), the same menu, and the same calibration window.
-
-### Install
-
-1. Get `Vinyl-win-x64.zip` (or `-arm64`) from [Releases](../../releases), unzip it anywhere you
-   like (for example `%LOCALAPPDATA%\Programs\Vinyl`) and run `Vinyl.exe`.
-2. The build isn't signed, so SmartScreen may warn: **More info → Run anyway**.
-3. Click the record icon in the notification area (you may have to drag it out of the `^`
-   overflow). **Launch at login** is in the menu.
-
-### Build it yourself
-
-Needs the .NET 10 SDK. The app is code-only WPF, so it also cross-builds from macOS or Linux.
-
-```powershell
-scripts/build-windows.ps1                     # → build/windows/Vinyl-win-x64.zip (self-contained)
-scripts/build-windows.ps1 -Runtime win-arm64
-scripts/build-windows.ps1 -Install            # also copies to %LOCALAPPDATA%\Programs\Vinyl and runs it
-```
+You need Xcode 15 or later, or the Command Line Tools with Swift 5.9.
 
 ```sh
-scripts/build-windows.sh                       # the same from macOS/Linux
-dotnet test windows/tests/Vinyl.Core.Tests     # scene model, plates, spin, now-playing merge
+./scripts/build-app.sh             # universal app in ./build
+./scripts/build-app.sh --install   # build and install on this Mac
 ```
 
-### How it differs from the Mac app
-
-| Mac | Windows |
+| Folder | What is in it |
 |---|---|
-| Spotify / Music via notifications + AppleScript; asks for Automation access | The system media sessions (what the volume flyout shows), filtered to Spotify and Apple Music. No permission prompt, so there's no "Allow access to …" row |
-| Spotify artwork URL (~2000 px) | The session thumbnail, upgraded to 1000 px from the iTunes Search API when it's the same album, as the Mac app does for Music |
-| Window at desktop level | A window per monitor parented to Explorer's WorkerW (under the icons). Handles the Windows 11 24H2 layout. If no WorkerW is found it falls back to a bottom-most window |
-| Hide background: a transparent window | Draws your own wallpaper (per monitor, same fit) behind the turntable |
-| Low Power Mode | Energy Saver (battery saver) |
-| Core Animation: homography, multiply blends, endless rotation | Skia bakes the sleeve warp, tint and lighting into static layers. Only the spin is live (a WPF animation). Over the spinning record the lighting blend becomes a grey shade, which is exact for grey light |
-| Occlusion notifications | Approximation: a maximised or full-screen window on that monitor pauses spinning |
-| Login Items (`SMAppService`) | `HKCU\…\Run`. If you turn it off in Settings → Apps → Startup, the menu says so |
+| `Sources` | The Mac app. See [how it works](docs/how-it-works.md), with the debug switches. |
+| `windows` | The Windows app, in C#. See [Vinyl for Windows](docs/windows.md#build-it-yourself). |
+| `firetv` | The TV app, in Java. See [Vinyl for Fire TV](firetv/README.md#build-and-install). |
+| `Assets` | Scene geometry and textures, shared by the Mac and Windows apps |
+| `site` | The landing page |
 
-Files live in `%APPDATA%\Vinyl\` (settings, `Scenes\<scene>\` for your photo plates) and
-`%LOCALAPPDATA%\Vinyl\` (artwork cache, `vinyl.log`). The debug switches above work the same way.
-`VINYL_TRACE_SPIN` writes to `vinyl.log`.
+**Release:** every push to `main` refreshes the `latest` pre-release with the Mac and Windows apps. Push a tag such as `v1.0.0` for a versioned one.
 
-### Layout
+### The landing page
 
-```
-windows/
-  src/Vinyl.Core/       platform-neutral: scene.json model, drawn plates (SkiaSharp), layer baking,
-                        spin state machine, now-playing merge + artwork cache. Runs on macOS too.
-  src/Vinyl.Windows/    WPF shell: desktop windows, tray panel, calibration, media sessions, settings
-  tests/                xunit tests for Vinyl.Core (noise/RNG checked against the Swift code)
-  tools/Vinyl.Tools/    dump plates/frames, diff against the Mac app's VINYL_DUMP_PLATES output
-```
+<https://vinyl-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`.
 
-## Releases
+## License and credits
 
-GitHub Actions (`.github/workflows/build.yml`) builds the Mac app on `macos-15` and the Windows
-app on `windows-latest` (tests, then x64 + Arm64) for every push and pull request. A third job
-publishes releases once both have built:
+Vinyl is under the [MIT license](LICENSE).
 
-- **Every build:** the zipped apps (and the Windows plate dumps) are uploaded as workflow
-  artifacts.
-- **Pushes to `main`:** the rolling `latest` pre-release is refreshed.
-- **Tags like `v1.0.0`:** a versioned release is published.
+- Wood and plaster textures: [Poly Haven](https://polyhaven.com), CC0. See [the list](Assets/Textures/CREDITS.md).
+- The TV app's QR code comes from the [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki, MIT.
+- The scenes and the icon are drawn in code for this project.
 
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-```
-
-The repo is private, so friends download from the landing page instead:
-<https://vinyl-for-friends.netlify.app> (source in `site/`). To publish a newer build there, run
-`scripts/deploy-site.sh` (or `scripts/deploy-site.sh v1.0.0` for a tag). It needs `gh` and the
-Netlify CLI signed in to the personal account.
-
-## Credits
-
-- Wood and plaster textures: [Poly Haven](https://polyhaven.com), CC0. See
-  `Assets/Textures/CREDITS.md`.
-- All scene art and the icon are drawn in code for this project. No images from other apps are
-  used.
-- Personal project, not affiliated with Spotify or Apple.
+Vinyl is a personal project, not affiliated with Spotify or Apple.
