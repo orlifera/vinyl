@@ -77,8 +77,8 @@ Klimt (paintings tagged as nudes are left out). Vinyl keeps up to 150 on disk
 most every 4 minutes.
 
 **Lyrics** come from [LRCLIB](https://lrclib.net), a free public lyrics database. When Lyrics is
-on, Vinyl sends the current song's title, artist, album and length there to look them up. That's
-the only time Vinyl contacts an outside service about your music.
+on, Vinyl sends the current song's title, artist, album and length there to look them up.
+See [Privacy](#privacy).
 
 The live parts animate only while they move (the tonearm swinging, a new painting fading in, a
 lyric changing), so Vinyl stays at about 0% CPU between those.
@@ -106,6 +106,7 @@ walkthrough for making the extra layers.
 - Your settings and the album covers it has shown stay on your computer. Vinyl has no server.
 - On the Mac, macOS asks before Vinyl reads what Spotify or Music is playing.
 - Spotify covers are downloaded from Spotify. When a cover is missing, or too small on Windows, Vinyl sends the artist and album (or song) name to Apple's iTunes Search to find one.
+- **Lyrics** sends the title, artist, album and length of each song to [LRCLIB](https://lrclib.net). **Paintings** downloads pictures from Wikidata and Wikimedia Commons, and tells them nothing about your music. On the Mac both are off until you turn them on. On the TV both are on, and you can turn them off in its settings.
 - The Fire TV version can sign in to Spotify if you want it to. It can only see what is playing, and the sign-in stays on the TV.
 
 ## Build it
