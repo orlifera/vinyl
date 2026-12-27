@@ -1,0 +1,3 @@
+# vinyl-for-friends.netlify.app, the page's first address. Files that exist are served
+# before this rule, so spotify-callback.html (the TV app's sign-in) keeps working there.
+/*  https://vinyl-desktop.netlify.app/:splat  301

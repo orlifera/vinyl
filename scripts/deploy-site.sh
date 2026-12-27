@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publish the friends landing page (site/) to Netlify with the newest CI build.
+# Publish the landing page (site/) to Netlify with the newest CI build.
 #   scripts/deploy-site.sh            # uses the rolling "latest" release
 #   scripts/deploy-site.sh v1.0.0     # or a tagged release
 # Needs: gh (signed in) and netlify (signed in, site linked).
@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 
 TAG="${1:-latest}"
 OUT=site/dist
+SITE_URL="${SITE_URL:-https://vinyl-desktop.netlify.app}"   # the address search engines should list; no trailing slash
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 gh release download "$TAG" --dir "$OUT" \
@@ -31,13 +32,17 @@ WIN_SHA=$(verify Vinyl-win-x64.zip)
 verify Vinyl-win-arm64.zip > /dev/null
 
 # Windows placeholders first: SIZE_MB / SHA_PLACEHOLDER are substrings of them.
-sed -e "s/WIN_SHA_PLACEHOLDER/$WIN_SHA/g" \
+sed -e "s|__SITE_URL__|$SITE_URL|g" \
+    -e "s/WIN_SHA_PLACEHOLDER/$WIN_SHA/g" \
     -e "s/WIN_SIZE_MB/$(size_mb Vinyl-win-x64.zip)/g" \
     -e "s/ARM_SIZE_MB/$(size_mb Vinyl-win-arm64.zip)/g" \
     -e "s/SHA_PLACEHOLDER/$SHA/g" \
     -e "s/SIZE_MB/$(size_mb Vinyl.zip)/g" \
     site/index.html > "$OUT/index.html"
-cp site/icon.png site/menu.png site/scene-*.jpg site/spotify-callback.html "$OUT/"
+for f in robots.txt sitemap.xml; do
+  sed -e "s|__SITE_URL__|$SITE_URL|g" -e "s/__DATE__/$(date +%F)/g" "site/$f" > "$OUT/$f"
+done
+cp site/*.webp site/*.woff2 site/icon.png site/apple-touch-icon.png site/share.jpg site/_headers site/spotify-callback.html "$OUT/"
 
 [ "${DRY_RUN:-}" = 1 ] && exit 0
-netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-9e5de61b-c0e2-4245-89bd-b3277fc7a521}"
+netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-bfa0f05e-e6ac-4f99-a034-de212ef87ec5}"
