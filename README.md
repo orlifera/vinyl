@@ -13,7 +13,7 @@ Native Swift on the Mac, with versions for Windows and Fire TV.
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF) ![MIT license](https://img.shields.io/badge/license-MIT-3DA639)
 
-<img src="site/scene-after-hours.jpg" alt="The After Hours scene: a turntable on a wooden desk, lit by a lamp, with an album on a stand">
+<img src="site/day-green.webp" alt="The Listening Room scene in green: a turntable on a desk in daylight, with an album on a stand">
 
 </div>
 
@@ -31,9 +31,9 @@ Vinyl replaces your wallpaper with an animated scene, under your icons and on ev
 
 | | |
 |---|---|
-| **Listening Room**<br>Daylight | <img src="site/scene-listening-room.jpg" alt="The Listening Room scene in daylight"> |
-| **After Hours**<br>Night. Your recent albums pile up beside the turntable | <img src="site/scene-after-hours.jpg" alt="The After Hours scene at night"> |
-| **Turntable**<br>Seen from above | <img src="site/scene-turntable.jpg" alt="The Turntable scene from above"> |
+| **Listening Room**<br>Daylight | <img src="site/day-warm.webp" alt="The Listening Room scene in daylight"> |
+| **After Hours**<br>Night. Your recent albums pile up beside the turntable | <img src="site/night-wine.webp" alt="The After Hours scene at night, in wine red"> |
+| **Turntable**<br>Seen from above | <img src="site/turntable.webp" alt="The Turntable scene from above"> |
 
 ## Install
 
@@ -83,7 +83,7 @@ See [Privacy](#privacy).
 The live parts animate only while they move (the tonearm swinging, a new painting fading in, a
 lyric changing), so Vinyl stays at about 0% CPU between those.
 
-<img src="site/menu.png" width="300" alt="The Vinyl menu, with the scenes and options">
+<img src="site/lyrics.webp" alt="After Hours up close, with the song, its progress and the lyrics along the bottom of the desktop">
 
 ## Your own photo plates
 
@@ -140,7 +140,7 @@ Vinyl is under the [MIT license](LICENSE).
 
 - Wood and plaster textures: [Poly Haven](https://polyhaven.com), CC0. See [the list](Assets/Textures/CREDITS.md).
 - The TV app's QR code comes from the [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki, MIT.
-- The landing page uses the fonts [Fraunces](https://github.com/undercasetype/Fraunces) and [Inter](https://github.com/rsms/inter), SIL Open Font License.
+- The landing page uses the font [Marcellus](https://fonts.google.com/specimen/Marcellus), SIL Open Font License. The paintings in its pictures are in the public domain, from Wikimedia Commons.
 - The scenes and the icon are drawn in code for this project.
 
 Vinyl is a personal project, not affiliated with Spotify or Apple.

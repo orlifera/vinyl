@@ -3,8 +3,8 @@
   <url>
     <loc>__SITE_URL__/</loc>
     <lastmod>__DATE__</lastmod>
-    <image:image><image:loc>__SITE_URL__/scene-after-hours.webp</image:loc></image:image>
-    <image:image><image:loc>__SITE_URL__/scene-listening-room.webp</image:loc></image:image>
-    <image:image><image:loc>__SITE_URL__/scene-turntable.webp</image:loc></image:image>
+    <image:image><image:loc>__SITE_URL__/day-green.webp</image:loc></image:image>
+    <image:image><image:loc>__SITE_URL__/wall-starry-night.webp</image:loc></image:image>
+    <image:image><image:loc>__SITE_URL__/turntable.webp</image:loc></image:image>
   </url>
 </urlset>
