@@ -6,6 +6,7 @@ let package = Package(
     name: "Vinyl",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Vinyl", path: "Sources")
+        .executableTarget(name: "Vinyl", path: "Sources"),
+        .testTarget(name: "VinylTests", dependencies: ["Vinyl"], path: "Tests/VinylTests"),
     ]
 )

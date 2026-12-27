@@ -13,3 +13,4 @@ windows/**/obj/
 
 # Fire TV
 firetv/spotify-client-id.txt
+.superpowers/

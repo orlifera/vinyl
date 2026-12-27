@@ -14,6 +14,10 @@ apps, and takes over the screen), and probably Bluetooth to the soundbar.
 
 Same three scenes as the Mac app; their art is exported from the Mac app at build time.
 
+☰ opens the settings: scene, size, colours, lyrics, paintings and more. Lyrics and paintings are
+on by default. Lyrics sends the title, artist, album and length of each song to
+[LRCLIB](https://lrclib.net); the paintings come from Wikidata and Wikimedia Commons.
+
 ## Opens by itself
 
 A small background service watches the speakers. When AirPlay music starts:
@@ -42,7 +46,7 @@ there's a `wakeTv` preference (default on); it has no switch in the UI yet.
 |---|---|
 | ◀ ▶ | Change scene (remembered) |
 | OK | Show the song and artist again |
-| ☰ (menu) | Connect Spotify, or switch account |
+| ☰ (menu) | Settings, including connecting Spotify |
 | Back | Close the Spotify panel, or quit |
 
 ## Connecting Spotify (optional)

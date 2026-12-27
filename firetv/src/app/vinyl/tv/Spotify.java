@@ -38,6 +38,16 @@ final class Spotify {
     static final class NowPlaying {
         String trackKey = "", title = "", artist = "", album = "", artUrl;
         boolean playing;
+        /** Position when sampled (-1 unknown), track length (0 unknown), and when it was sampled. */
+        long positionMs = -1, durationMs;
+        long sampledAt = android.os.SystemClock.elapsedRealtime();
+
+        /** Position now, moving on while playing. -1 if unknown. */
+        long positionNow() {
+            if (positionMs < 0) return -1;
+            long p = positionMs + (playing ? android.os.SystemClock.elapsedRealtime() - sampledAt : 0);
+            return durationMs > 0 ? Math.min(p, durationMs) : p;
+        }
     }
 
     static final class AuthException extends IOException {
@@ -156,6 +166,8 @@ final class Spotify {
             if (item == null) return null;
             NowPlaying np = new NowPlaying();
             np.playing = o.optBoolean("is_playing");
+            np.positionMs = o.optLong("progress_ms", -1);
+            np.durationMs = item.optLong("duration_ms", 0);
             np.title = item.optString("name");
             JSONObject album = item.optJSONObject("album");
             JSONArray images;
@@ -187,11 +199,28 @@ final class Spotify {
     static Bitmap downloadImage(String url) throws IOException {
         HttpURLConnection c = open(url);
         if (c.getResponseCode() != 200) throw new IOException("art HTTP " + c.getResponseCode());
+        byte[] data;
         try (InputStream in = c.getInputStream()) {
-            Bitmap b = BitmapFactory.decodeStream(in);
-            if (b == null) throw new IOException("couldn't decode art");
-            return b;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > 8_000_000) throw new IOException("art too large");
+            }
+            data = out.toByteArray();
         }
+        // Check the dimensions first; downsample anything bigger than ~1200 px.
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException("couldn't decode art");
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = 1;
+        while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 1200) o.inSampleSize *= 2;
+        Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (b == null) throw new IOException("couldn't decode art");
+        return b;
     }
 
     // MARK: - Helpers

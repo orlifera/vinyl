@@ -56,13 +56,32 @@ Click the record icon in the menu bar.
 |---|---|
 | Now playing | Cover, title, artist, progress, and the source app |
 | Scene | Listening Room / After Hours / Turntable |
+| Look → Colours | Warm (the original), Green, Wine or Gray |
+| Look → Size | Normal, Large or Close-up: the camera moves in on the sleeve and turntable |
+| Detailed turntable | Buttons, strobe dots, a volume fader that follows your Mac's output volume, and a tonearm that lifts to its rest when you pause and swings back onto the record when you play. Listening Room and After Hours |
+| Paintings on the wall | A public-domain painting by Van Gogh, Monet or Klimt, changing every 30 seconds. Listening Room and After Hours |
+| Text on the desktop | Song and artist, a progress bar, and time-synced lyrics, at the bottom of the screen |
 | Hide background | Shows only the turntable and sleeve; your own wallpaper shows through |
 | Pause spinning in Low Power Mode | On by default. Applies to Listening Room and After Hours |
 | Show on | All displays, or only the one with the menu bar |
 | Launch at login | Uses macOS Login Items. macOS may ask you to approve it |
 | Edit scene geometry… | Line the live layers up with your own photo plates (see below) |
 
-Your settings are kept across launches.
+Your settings are kept across launches. Everything under Look and Text starts off, so Vinyl
+looks as it always has until you turn something on.
+
+**Paintings** come from [Wikidata](https://www.wikidata.org) and
+[Wikimedia Commons](https://commons.wikimedia.org): public-domain works by Van Gogh, Monet and
+Klimt (paintings tagged as nudes are left out). Vinyl keeps up to 150 on disk
+(`~/Library/Caches/Vinyl`), rotates through them every 30 seconds and downloads a new one at
+most every 4 minutes.
+
+**Lyrics** come from [LRCLIB](https://lrclib.net), a free public lyrics database. When Lyrics is
+on, Vinyl sends the current song's title, artist, album and length there to look them up.
+See [Privacy](#privacy).
+
+The live parts animate only while they move (the tonearm swinging, a new painting fading in, a
+lyric changing), so Vinyl stays at about 0% CPU between those.
 
 <img src="site/menu.png" width="300" alt="The Vinyl menu, with the scenes and options">
 
@@ -87,6 +106,7 @@ walkthrough for making the extra layers.
 - Your settings and the album covers it has shown stay on your computer. Vinyl has no server.
 - On the Mac, macOS asks before Vinyl reads what Spotify or Music is playing.
 - Spotify covers are downloaded from Spotify. When a cover is missing, or too small on Windows, Vinyl sends the artist and album (or song) name to Apple's iTunes Search to find one.
+- **Lyrics** sends the title, artist, album and length of each song to [LRCLIB](https://lrclib.net). **Paintings** downloads pictures from Wikidata and Wikimedia Commons, and tells them nothing about your music. On the Mac both are off until you turn them on. On the TV both are on, and you can turn them off in its settings.
 - The Fire TV version can sign in to Spotify if you want it to. It can only see what is playing, and the sign-in stays on the TV.
 
 ## Build it

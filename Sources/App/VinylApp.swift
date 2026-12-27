@@ -26,11 +26,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Build step for the Fire TV app: write the scenes' static art, then quit.
         if let dir = ProcessInfo.processInfo.environment["VINYL_EXPORT_TV"] {
-            PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir))
+            SceneTheme.current = SceneTheme(rawValue: ProcessInfo.processInfo.environment["VINYL_THEME"] ?? "") ?? .warm
+            SceneStyle.detailed = ProcessInfo.processInfo.environment["VINYL_DETAILED"] == "1"
+            SceneStyle.paintings = SceneStyle.detailed   // the TV hangs paintings on the wall
+            let scale = Double(ProcessInfo.processInfo.environment["VINYL_EXPORT_SCALE"] ?? "") ?? 1
+            PlaceholderPlates.exportForTV(to: URL(fileURLWithPath: dir), pixelsPerPoint: CGFloat(scale))
+            exit(0)
+        }
+        // Debug: render the menu panel to a PNG, then quit (checks layout without the menu bar).
+        if let path = ProcessInfo.processInfo.environment["VINYL_RENDER_MENU"] {
+            let renderer = ImageRenderer(content: MenuContent(settings: .shared, nowPlaying: .shared)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            renderer.scale = 2
+            if let cg = renderer.cgImage {
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: path))
+            }
+            let host = NSHostingView(rootView: MenuContent(settings: .shared, nowPlaying: .shared))
+            print("menu size: \(host.fittingSize)")
             exit(0)
         }
         NowPlayingService.shared.start()
         desktop = DesktopWindowController(settings: .shared, nowPlaying: .shared)
+
+        // Debug: snapshot the wallpaper windows to PNGs after a moment, then quit. Settings can be
+        // overridden for the run with launch arguments (e.g. `-theme green -detailedDeck YES`).
+        if let base = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT"] {
+            func shoot(_ tag: String) {
+                for (i, w) in (desktop?.windowsForSnapshot ?? []).enumerated() {
+                    if let img = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber),
+                                                         [.boundsIgnoreFraming, .nominalResolution]) {
+                        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+                            .write(to: URL(fileURLWithPath: "\(base)\(tag)-\(i).png"))
+                    }
+                }
+            }
+            // VINYL_SNAPSHOT_ARM=1: then pretend playback starts, and shoot mid-swing and after landing.
+            let armDemo = ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_ARM"] != nil
+            // VINYL_SNAPSHOT_TEXT=1: sample text in the captions (layout check).
+            if ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_TEXT"] != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    self?.desktop?.viewsForSnapshot.forEach {
+                        $0.captions.setSong(title: "A Rather Long Song Title That Should Wrap Onto Two Lines (Remastered)",
+                                            artist: "Sample Artist")
+                        $0.captions.setProgress((fraction: 0.4, perSecond: 0))
+                        $0.captions.setLyric(now: "This is the line being sung right now on the record",
+                                             next: "and this one comes next")
+                    }
+                }
+            }
+            let delay = Double(ProcessInfo.processInfo.environment["VINYL_SNAPSHOT_DELAY"] ?? "") ?? 3
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                shoot("")
+                guard armDemo, let views = self?.desktop?.viewsForSnapshot else { exit(0) }
+                // The desktop is usually covered by windows (suspended); animate anyway for the demo.
+                views.forEach { $0.setSuspended(false); $0.setArm(playing: true, progress: 0.1) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { shoot("-mid") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { shoot("-play"); exit(0) }
+            }
+        }
 
         // Debug: open the calibration window at launch.
         if ProcessInfo.processInfo.environment["VINYL_CALIBRATE"] != nil {
@@ -82,6 +136,34 @@ struct MenuContent: View {
                 }
             }
 
+            MenuDivider()
+            MenuHeader(title: "Look")
+            ChoiceRow(title: "Colours") { ThemeSwatches(selection: $settings.theme) }
+            ChoiceRow(title: "Size") {
+                Picker("", selection: $settings.turntableSize) {
+                    ForEach(TurntableSize.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 170)
+            }
+            let extras = SceneFeatures.deckExtrasAvailable(scene: settings.scene, hideBackground: settings.hideBackground,
+                                                           isPhoto: SceneFeatures.hasPhotoPlates(settings.scene))
+            MenuRow(title: "Detailed turntable", checked: settings.detailedDeck, enabled: extras) {
+                settings.detailedDeck.toggle()
+            }
+            .help(extras ? "Buttons, strobe dots, volume fader and a tonearm that moves" : "Listening Room and After Hours only")
+            MenuRow(title: "Paintings on the wall", checked: settings.paintings, enabled: extras) {
+                settings.paintings.toggle()
+            }
+            .help("Van Gogh, Monet and Klimt (public domain, from Wikimedia Commons); a new one every 30 seconds")
+            MenuDivider()
+            MenuHeader(title: "Text on the desktop")
+            MenuRow(title: "Song and artist", checked: settings.showSubtitle) { settings.showSubtitle.toggle() }
+            MenuRow(title: "Progress bar", checked: settings.showProgress) { settings.showProgress.toggle() }
+            MenuRow(title: "Lyrics", checked: settings.showLyrics) { settings.showLyrics.toggle() }
+                .help("Time-synced lyrics from lrclib.net (sends the song's title and artist there)")
             MenuDivider()
             MenuRow(title: "Hide background", checked: settings.hideBackground) {
                 settings.hideBackground.toggle()
@@ -209,6 +291,51 @@ struct ProgressBar: View {
             }
         }
         .frame(height: 3)
+    }
+}
+
+/// A label on the left and a control on the right, aligned with the menu rows.
+struct ChoiceRow<Control: View>: View {
+    let title: String
+    @ViewBuilder let control: () -> Control
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 13))
+            Spacer(minLength: 8)
+            control()
+        }
+        .padding(.leading, 31)   // matches MenuRow: 5 outer + 8 inner + 12 checkmark + 6 spacing
+        .padding(.trailing, 13)
+        .padding(.vertical, 3)
+    }
+}
+
+/// Four colour swatches for the scene themes.
+struct ThemeSwatches: View {
+    @Binding var selection: SceneTheme
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(SceneTheme.allCases, id: \.self) { t in
+                Button { selection = t } label: {
+                    Circle()
+                        .fill(Self.color(t))
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(selection == t ? 0.9 : 0.15),
+                                                       lineWidth: selection == t ? 2 : 1))
+                }
+                .buttonStyle(.plain)
+                .help(t.rawValue.capitalized)
+            }
+        }
+    }
+
+    static func color(_ t: SceneTheme) -> Color {
+        switch t {
+        case .warm: return Color(red: 0.78, green: 0.56, blue: 0.36)
+        case .green: return Color(red: 0.40, green: 0.58, blue: 0.46)
+        case .wine: return Color(red: 0.56, green: 0.24, blue: 0.30)
+        case .gray: return Color(red: 0.55, green: 0.56, blue: 0.59)
+        }
     }
 }
 

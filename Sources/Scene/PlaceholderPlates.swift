@@ -23,18 +23,76 @@ struct ScenePlates {
     var lightingFilter: String? = nil
     /// True when built from the user's photo plates.
     var isPhoto = false
+    /// Room scenes, detailed style: geometry of the live arm, fader and painting.
+    var deck: DeckGeometry? = nil
+    /// TV export: the original wall picture, shown when there's no painting.
+    var wallFallback: PlateImage? = nil
+}
+
+/// Colour theme for the drawn scenes. Warm is the Mac default; the others are offered on the
+/// TV (set by VINYL_THEME when exporting).
+enum SceneTheme: String, CaseIterable {
+    case warm, green, wine, gray
+
+    static var current: SceneTheme = .warm
+
+    /// Pick the value for the current theme.
+    static func pick<T>(_ warm: T, green: T, wine: T, gray: T) -> T {
+        switch current {
+        case .warm: return warm
+        case .green: return green
+        case .wine: return wine
+        case .gray: return gray
+        }
+    }
+
+    /// The light colour multiplied into album art, per scene (nil = keep the scene's own).
+    static func tint(_ id: SceneID) -> String? {
+        switch (current, id) {
+        case (.warm, _), (_, .turntable): return nil
+        case (.green, .listeningRoom): return "#F1F9EB"
+        case (.green, .afterHours): return "#E2F2CF"
+        case (.wine, .listeningRoom): return "#FBEEEF"
+        case (.wine, .afterHours): return "#FFD9D2"
+        case (.gray, .listeningRoom): return "#F4F5F7"
+        case (.gray, .afterHours): return "#F1EEE8"
+        }
+    }
+}
+
+/// Drawing style: `detailed` adds controls, strobe dots and a fuller tonearm to the room scenes'
+/// turntable (the TV, where it's seen bigger). Set by VINYL_DETAILED when exporting.
+enum SceneStyle {
+    static var detailed = false
+    /// Paintings hang on the wall (drawn live), so the baked wall picture is left out.
+    static var paintings = false
 }
 
 enum PlaceholderPlates {
     /// Only the current scene's plates are kept (they're large).
-    private static var cache: (id: SceneID, plates: ScenePlates)?
+    private static var cache: (key: String, plates: ScenePlates)?
 
     static func plates(for id: SceneID, config: SceneConfig) -> ScenePlates {
-        if let c = cache, c.id == id { return c.plates }
+        let key = cacheKey(id)
+        if let c = cache, c.key == key { return c.plates }
         cache = nil
         let p = photoPlates(id, config) ?? placeholder(id, config)
-        cache = (id, p)
+        cache = (key, p)
         return p
+    }
+
+    /// Plates depend on the scene and on the drawing style.
+    static func cacheKey(_ id: SceneID) -> String {
+        "\(id.rawValue)|\(SceneTheme.current.rawValue)|\(SceneStyle.detailed)|\(SceneStyle.paintings)"
+    }
+
+    /// Switches the drawing style; cached plates and blank sleeves are redrawn on next use.
+    static func setStyle(theme: SceneTheme, detailed: Bool, paintings: Bool) {
+        SceneTheme.current = theme
+        SceneStyle.detailed = detailed
+        SceneStyle.paintings = paintings
+        cache = nil
+        stackPlaceholders = []
     }
 
     /// Forget cached plates (files were added or replaced).
@@ -76,7 +134,11 @@ enum PlaceholderPlates {
     private static var stackPlaceholders: [CGImage] = []
     static func stackPlaceholder(_ i: Int) -> CGImage {
         if stackPlaceholders.isEmpty {
-            let tones: [(Float, Float, Float)] = [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)]
+            let tones: [(Float, Float, Float)] = SceneTheme.pick(
+                [(0.62, 0.50, 0.36), (0.20, 0.24, 0.30), (0.74, 0.70, 0.62), (0.45, 0.20, 0.14)],
+                green: [(0.44, 0.56, 0.42), (0.16, 0.26, 0.22), (0.70, 0.76, 0.66), (0.26, 0.40, 0.30)],
+                wine: [(0.48, 0.14, 0.20), (0.74, 0.58, 0.60), (0.26, 0.08, 0.13), (0.86, 0.78, 0.76)],
+                gray: [(0.46, 0.47, 0.50), (0.20, 0.21, 0.23), (0.76, 0.77, 0.78), (0.34, 0.36, 0.40)])
             stackPlaceholders = tones.map { t in
                 Raster.pixels(width: 256, height: 256) { x, y in
                     let g = Noise.value(Float(x) * 0.5, Float(y) * 0.5) * 0.03
@@ -147,7 +209,10 @@ enum PlaceholderPlates {
             // Big soft falloff so the table isn't flat.
             let nx = px / Float(plateW) - 0.55, ny = py / Float(plateH) - 0.45
             shade *= 1 - 0.25 * (nx * nx + ny * ny)
-            return (0.80 * shade, 0.56 * shade, 0.31 * shade, 1)
+            // Honey wood, or painted / stained planks per theme.
+            let c: (Float, Float, Float) = SceneTheme.pick((0.80, 0.56, 0.31), green: (0.44, 0.58, 0.45),
+                                                           wine: (0.56, 0.24, 0.29), gray: (0.57, 0.58, 0.60))
+            return (c.0 * shade, c.1 * shade, c.2 * shade, 1)
         }
     }
 
@@ -591,6 +656,8 @@ extension PlaceholderPlates {
             json["background"] = ["file": "background.jpg", "frame": [0.0, 0.0, 1.0, 1.0]]
             if let pl = p.plinth { json["plinth"] = place(pl.image, pl.frame, "plinth.png") }
             json["foregrounds"] = p.foregrounds.enumerated().map { place($1.image, $1.frame, "foreground\($0).png") }
+            for (k, v) in p.deck?.plateJSON() ?? [:] { json[k] = v }
+            if let w = p.wallFallback { json["wallFallback"] = place(w.image, w.frame, "wall.png") }
             if let l = p.lighting {
                 var entry = place(l.image, l.frame, "lighting.png")
                 switch p.lightingFilter {
@@ -604,7 +671,11 @@ extension PlaceholderPlates {
             if let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: sd.appendingPathComponent("plates.json"))
             }
-            if let data = try? JSONEncoder().encode(config) {
+            var tvConfig = config
+            if let t = tvConfig.tint, let g = SceneTheme.tint(id) {
+                tvConfig.tint = TintConfig(color: g, amount: t.amount)
+            }
+            if let data = try? JSONEncoder().encode(tvConfig) {
                 try? data.write(to: sd.appendingPathComponent("scene.json"))
             }
         }

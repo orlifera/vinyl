@@ -38,6 +38,9 @@ final class NowPlayingService: ObservableObject {
     /// While the menu is open, poll the position every second.
     var menuVisible = false { didSet { schedulePolling() } }
 
+    /// While lyrics show on the desktop, poll the position every 2 s so they stay in sync.
+    var fastPolling = false { didSet { if fastPolling != oldValue { schedulePolling() } } }
+
     private struct Entry {
         var snap: PlayerSnapshot
         var playingSince: Date?
@@ -190,7 +193,7 @@ final class NowPlayingService: ObservableObject {
         let anyPlaying = entries.values.contains { $0.snap.state == .playing }
         // Progress is extrapolated locally; polling just corrects drift. Every second
         // while the menu is open, otherwise rarely to keep idle CPU low.
-        let interval: TimeInterval? = anyPlaying ? (menuVisible ? 1 : 15) : nil
+        let interval: TimeInterval? = anyPlaying ? (menuVisible ? 1 : fastPolling ? 2 : 15) : nil
         if timer?.timeInterval == interval { return }
         timer?.invalidate()
         timer = nil
@@ -199,7 +202,7 @@ final class NowPlayingService: ObservableObject {
         t.tolerance = interval * 0.2
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        if menuVisible { poll() }
+        if menuVisible || fastPolling { poll() }
     }
 
     private func poll() {

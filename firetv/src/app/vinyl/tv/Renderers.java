@@ -35,14 +35,20 @@ import java.util.regex.Pattern;
 final class Renderers {
     private static final String TAG = "VinylRenderers";
     private static final String AVT = "urn:schemas-upnp-org:service:AVTransport:1";
+    private static final String RC = "urn:schemas-upnp-org:service:RenderingControl:1";
     private static final long DISCOVER_EVERY_MS = 5 * 60_000;
 
     static final class Renderer {
         final String name, controlUrl, baseUrl;
-        Renderer(String name, String controlUrl, String baseUrl) {
-            this.name = name; this.controlUrl = controlUrl; this.baseUrl = baseUrl;
+        /** RenderingControl (volume), or null. */
+        final String volumeUrl;
+        Renderer(String name, String controlUrl, String baseUrl, String volumeUrl) {
+            this.name = name; this.controlUrl = controlUrl; this.baseUrl = baseUrl; this.volumeUrl = volumeUrl;
         }
     }
+
+    /** Volume (0–100) of the speaker last polled, or -1 if unknown. */
+    volatile int volume = -1;
 
     private List<Renderer> renderers = new ArrayList<>();
     private long lastDiscovery;
@@ -56,6 +62,16 @@ final class Renderers {
         long now = System.currentTimeMillis();
         if (renderers.isEmpty() ? now - lastDiscovery > 30_000 : now - lastDiscovery > DISCOVER_EVERY_MS) discover();
         Spotify.NowPlaying paused = null;
+        // The volume shown is the first speaker's (the one in the room, in practice).
+        if (!renderers.isEmpty()) {
+            Renderer r0 = renderers.get(0);
+            try {
+                String v = r0.volumeUrl == null ? null : tag(soap(r0.volumeUrl, RC, "GetVolume", "<Channel>Master</Channel>"), "CurrentVolume");
+                volume = v == null ? -1 : Math.max(0, Math.min(100, Integer.parseInt(v.trim())));
+            } catch (IOException | NumberFormatException e) {
+                volume = -1;
+            }
+        }
         for (Renderer r : renderers) {
             try {
                 Spotify.NowPlaying np = query(r);
@@ -109,20 +125,20 @@ final class Renderers {
             try {
                 String xml = get(loc);
                 String name = tag(xml, "friendlyName");
-                // Find the AVTransport service's controlURL.
+                // The AVTransport (now playing) and RenderingControl (volume) controlURLs.
+                URL base = new URL(loc);
+                String baseUrl = base.getProtocol() + "://" + base.getHost() + ":" + base.getPort();
+                String control = null, volumeCtl = null;
                 Matcher m = Pattern.compile("<service>(.*?)</service>", Pattern.DOTALL).matcher(xml);
                 while (m.find()) {
                     String svc = m.group(1);
-                    if (!svc.contains(AVT)) continue;
                     String ctrl = tag(svc, "controlURL");
-                    if (ctrl == null) continue;
-                    URL base = new URL(loc);
-                    String baseUrl = base.getProtocol() + "://" + base.getHost() + ":" + base.getPort();
-                    if (ctrl.contains("://")) continue;   // must be a path on the same device
-                    String control = baseUrl + (ctrl.startsWith("/") ? "" : "/") + ctrl;
-                    found.add(new Renderer(name != null ? name : base.getHost(), control, baseUrl));
-                    break;
+                    if (ctrl == null || ctrl.contains("://")) continue;   // must be a path on the same device
+                    String url = baseUrl + (ctrl.startsWith("/") ? "" : "/") + ctrl;
+                    if (svc.contains(AVT) && control == null) control = url;
+                    if (svc.contains(RC) && volumeCtl == null) volumeCtl = url;
                 }
+                if (control != null) found.add(new Renderer(name != null ? name : base.getHost(), control, baseUrl, volumeCtl));
             } catch (IOException e) {
                 Log.w(TAG, "skip " + loc + ": " + e.getMessage());
             }
@@ -134,10 +150,12 @@ final class Renderers {
     // MARK: - Now playing
 
     private Spotify.NowPlaying query(Renderer r) throws IOException {
-        String state = tag(soap(r, "GetTransportInfo"), "CurrentTransportState");
+        String state = tag(soap(r.controlUrl, AVT, "GetTransportInfo", ""), "CurrentTransportState");
         boolean playing = "PLAYING".equals(state) || "TRANSITIONING".equals(state);
         if (!playing && !"PAUSED_PLAYBACK".equals(state)) return null;
-        String meta = tag(soap(r, "GetPositionInfo"), "TrackMetaData");
+        String pos = soap(r.controlUrl, AVT, "GetPositionInfo", "");
+        long sampledAt = android.os.SystemClock.elapsedRealtime();
+        String meta = tag(pos, "TrackMetaData");
         if (meta == null) return null;
         meta = unescape(meta);
         String title = unescape(tag(meta, "dc:title"));
@@ -151,6 +169,10 @@ final class Renderers {
         String album = unescape(tag(meta, "upnp:album"));
         np.album = album != null ? album : "";
         np.trackKey = "upnp|" + np.title + "|" + np.artist + "|" + np.album;
+        np.positionMs = hms(tag(pos, "RelTime"));
+        np.durationMs = Math.max(0, hms(tag(pos, "TrackDuration")));
+        if (np.durationMs == 0 && np.positionMs == 0) np.positionMs = -1;   // speaker doesn't know
+        np.sampledAt = sampledAt;
         String art = unescape(tag(meta, "upnp:albumArtURI"));
         // AirPlay covers are only kept inside the speaker (a relative path it doesn't serve).
         np.artUrl = art != null && trustedArt(art, r) ? art : cover(np.title, np.artist, np.album);
@@ -221,6 +243,18 @@ final class Renderers {
         return found;
     }
 
+    /** "0:03:16" or "00:03:16.250" → ms; -1 if missing or "NOT_IMPLEMENTED". */
+    private static long hms(String s) {
+        if (s == null) return -1;
+        String[] p = s.trim().split(":");
+        if (p.length != 3) return -1;
+        try {
+            return Math.round((Integer.parseInt(p[0]) * 3600 + Integer.parseInt(p[1]) * 60 + Double.parseDouble(p[2])) * 1000);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
     /** Lowercase, without "(Deluxe Edition)"-style suffixes and punctuation. */
     private static String norm(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[\\(\\[].*?[\\)\\]]", " ")
@@ -229,17 +263,17 @@ final class Renderers {
 
     // MARK: - HTTP / SOAP
 
-    private static String soap(Renderer r, String action) throws IOException {
+    private static String soap(String controlUrl, String service, String action, String args) throws IOException {
         String body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
                 + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action
-                + " xmlns:u=\"" + AVT + "\"><InstanceID>0</InstanceID></u:" + action + "></s:Body></s:Envelope>";
-        HttpURLConnection c = (HttpURLConnection) new URL(r.controlUrl).openConnection();
+                + " xmlns:u=\"" + service + "\"><InstanceID>0</InstanceID>" + args + "</u:" + action + "></s:Body></s:Envelope>";
+        HttpURLConnection c = (HttpURLConnection) new URL(controlUrl).openConnection();
         c.setConnectTimeout(3000);
         c.setReadTimeout(3000);
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
-        c.setRequestProperty("SOAPACTION", "\"" + AVT + "#" + action + "\"");
+        c.setRequestProperty("SOAPACTION", "\"" + service + "#" + action + "\"");
         try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
         if (c.getResponseCode() != 200) throw new IOException(action + " HTTP " + c.getResponseCode());
         return read(c.getInputStream());

@@ -29,6 +29,24 @@ final class SceneView: NSView {
     private var lowPowerPause = false
     private var suspended = false
     private(set) var hideBackground = false
+    /// Camera zoom toward the turntable (1 = the whole scene), and what to keep in view.
+    private var zoom: CGFloat = 1
+    /// Detailed room scenes: the moving tonearm, and where it should be.
+    private var armLayer: ArmLayer?
+    /// Detailed room scenes: the volume fader's cap, and the volume it shows (nil = unknown).
+    private let faderCap = CALayer()
+    private var deck: DeckGeometry?
+    /// Room scenes with paintings: the framed painting (shared image, nil = none yet) over the
+    /// scene's original wall picture, which shows when there's no painting.
+    private let paintingLayer = CALayer()
+    /// Song, progress and lyrics, in screen space over everything.
+    let captions = CaptionLayer()
+    private var wallFallbackLayer: CALayer?
+    private var paintingImage: CGImage?
+    private var volume: Double?
+    private var armPlaying = false
+    private var armProgress: Double?
+    private var content = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -49,6 +67,7 @@ final class SceneView: NSView {
 
         grain.actions = RecordLayer.noActions
         layer?.addSublayer(grain)
+        layer?.addSublayer(captions)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -60,6 +79,9 @@ final class SceneView: NSView {
         plate.sublayers?.forEach { $0.removeFromSuperlayer() }
         sleeve = nil
         record = nil
+        armLayer = nil
+        deck = nil
+        wallFallbackLayer = nil
         stack = []
         stackHolders = []
 
@@ -71,6 +93,10 @@ final class SceneView: NSView {
             ?? PlaceholderPlates.plates(for: id, config: config)
         self.plates = plates
         self.sceneID = id
+        let wall = SceneStyle.paintings && SceneFeatures.deckExtrasAvailable(scene: id, hideBackground: hideBackground,
+                                                                            isPhoto: plates.isPhoto)
+            ? PlaceholderPlates.deskDeckGeometry.wallArt : nil
+        content = Framing.content(config: config, plate: space.size, wallArt: wall)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -79,6 +105,15 @@ final class SceneView: NSView {
         layer?.backgroundColor = hideBackground ? NSColor.clear.cgColor : NSColor.black.cgColor
         if !hideBackground {
             add(image: plates.background, frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        if SceneStyle.paintings, !hideBackground, !plates.isPhoto, id.isPerspective {
+            if let w = plates.wallFallback { wallFallbackLayer = add(image: w.image, frame: w.frame) }
+            let box = PlaceholderPlates.deskDeckGeometry.wallArt.insetBy(dx: -PaintingFrame.margin, dy: -PaintingFrame.margin)
+            paintingLayer.frame = space.rect(CGRect(x: box.minX / space.size.width, y: box.minY / space.size.height,
+                                                    width: box.width / space.size.width, height: box.height / space.size.height))
+            paintingLayer.actions = RecordLayer.noActions
+            plate.addSublayer(paintingLayer)
+            showPainting(animated: false)
         }
 
         if let s = config.sleeve {
@@ -96,11 +131,29 @@ final class SceneView: NSView {
                               labelImage: artwork ?? plates.placeholderLabel, tint: config.tint)
         plate.addSublayer(rec.root)
         record = rec
+        if let d = plates.deck, !hideBackground {
+            deck = d
+            faderCap.contents = Self.faderCapImage
+            faderCap.bounds = CGRect(x: 0, y: 0, width: 14, height: 11)
+            plate.addSublayer(faderCap)
+            placeFaderCap(animated: false)
+        }
 
 
         addStack(config.stack ?? [], config: config)
 
         for f in plates.foregrounds { add(image: f.image, frame: f.frame) }
+        if let deck = plates.deck, !hideBackground {
+            let r = config.record
+            let arm = ArmLayer(arm: deck.arm,
+                               recordCenter: CGPoint(x: r.center[0] * space.size.width, y: r.center[1] * space.size.height),
+                               recordRadius: r.radiusX * space.size.width, plateHeight: space.size.height)
+            arm.setSuspended(true)                  // start in place, no swing on load
+            arm.setTarget(playing: armPlaying, progress: armProgress)
+            arm.setSuspended(suspended)
+            plate.addSublayer(arm)
+            armLayer = arm
+        }
         if !hideBackground, let l = plates.lighting {
             add(image: l.image, frame: l.frame, filter: plates.lightingFilter)
         }
@@ -141,6 +194,76 @@ final class SceneView: NSView {
         stackHolders = holders
     }
 
+    /// The framed painting from PaintingFrame.render (nil: the original wall picture).
+    func setPainting(_ framed: CGImage?) {
+        paintingImage = framed
+        showPainting(animated: !suspended)
+    }
+
+    private func showPainting(animated: Bool) {
+        if animated, paintingLayer.contents != nil || paintingImage != nil {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 1.2
+            paintingLayer.add(fade, forKey: "fade")
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        paintingLayer.contents = paintingImage
+        wallFallbackLayer?.isHidden = paintingImage != nil
+        CATransaction.commit()
+    }
+
+    /// Output volume 0…1 (nil if unknown) for the fader cap.
+    func setVolume(_ level: Double?) {
+        volume = level
+        placeFaderCap(animated: !suspended)
+    }
+
+    private func placeFaderCap(animated: Bool) {
+        guard let d = deck else { return }
+        let v = CGFloat(volume ?? 0.5)
+        let x = d.volumeFrom.x + (d.volumeTo.x - d.volumeFrom.x) * v
+        let y = d.volumeFrom.y + (d.volumeTo.y - d.volumeFrom.y) * v
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        CATransaction.setAnimationDuration(0.25)
+        faderCap.position = space.point([Double(x / space.size.width), Double((y - 1) / space.size.height)])
+        faderCap.opacity = volume == nil ? 0.55 : 1
+        CATransaction.commit()
+    }
+
+    /// Silver cap with a dark centre line and a drop shadow (14 × 11 points).
+    private static let faderCapImage: CGImage = Raster.image(size: CGSize(width: 14, height: 11), scale: 3) { ctx in
+        ctx.setShadow(offset: CGSize(width: 1, height: 2), blur: 2, color: NSColor(white: 0, alpha: 0.5).cgColor)
+        ctx.setFillColor(NSColor(white: 0.32, alpha: 1).cgColor)
+        ctx.addPath(CGPath(roundedRect: CGRect(x: 1, y: 4, width: 12, height: 6), cornerWidth: 2, cornerHeight: 2, transform: nil))
+        ctx.fillPath()
+        ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        let top = CGRect(x: 1, y: 1, width: 12, height: 6)
+        ctx.saveGState()
+        ctx.addPath(CGPath(roundedRect: top, cornerWidth: 2, cornerHeight: 2, transform: nil)); ctx.clip()
+        Raster.linearGradient(ctx, from: CGPoint(x: 1, y: 0), to: CGPoint(x: 13, y: 0),
+                              colors: [NSColor(white: 0.6, alpha: 1), NSColor(white: 0.98, alpha: 1),
+                                       NSColor(white: 0.75, alpha: 1), NSColor(white: 0.55, alpha: 1)])
+        ctx.restoreGState()
+        ctx.setFillColor(NSColor(white: 0.12, alpha: 0.8).cgColor)
+        ctx.fill(CGRect(x: 6.5, y: 2, width: 1, height: 4))
+    }
+
+    /// Tonearm: on the record at `progress` (0…1, nil if unknown) while playing, else on its rest.
+    func setArm(playing: Bool, progress: Double?) {
+        armPlaying = playing
+        armProgress = progress
+        armLayer?.setTarget(playing: playing, progress: progress)
+    }
+
+    /// 1 = the whole scene; larger moves the camera in on the sleeve and turntable.
+    func setZoom(_ z: CGFloat) {
+        zoom = z
+        layoutPlate()
+    }
+
     /// Takes effect on the next `load(scene:)`.
     func setHideBackground(_ on: Bool) {
         hideBackground = on
@@ -150,6 +273,7 @@ final class SceneView: NSView {
     func setSuspended(_ on: Bool) {
         suspended = on
         spin?.setSuspended(on)
+        armLayer?.setSuspended(on)
     }
 
     /// Current album art, or nil for the placeholder sleeve/label.
@@ -211,13 +335,15 @@ final class SceneView: NSView {
         spin = nil
     }
 
-    private func add(image: CGImage, frame: CGRect, filter: String? = nil) {
+    @discardableResult
+    private func add(image: CGImage, frame: CGRect, filter: String? = nil) -> CALayer {
         let l = CALayer()
         l.frame = space.rect(frame)
         l.contents = image
         if let filter { l.compositingFilter = CIFilter(name: filter) }
         l.actions = RecordLayer.noActions
         plate.addSublayer(l)
+        return l
     }
 
     override func layout() {
@@ -237,6 +363,13 @@ final class SceneView: NSView {
         CATransaction.setDisableActions(true)
         vignette.frame = bounds
         grain.frame = bounds
+        captions.frame = bounds
+        captions.contentsScale = window?.backingScaleFactor ?? 2
+        if let screen = window?.screen {
+            let f = screen.frame, v = screen.visibleFrame
+            captions.setInsets(NSEdgeInsets(top: f.maxY - v.maxY, left: v.minX - f.minX,
+                                            bottom: v.minY - f.minY, right: f.maxX - v.maxX))
+        }
         if !grain.isHidden {
             let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
             let tile = Grain.tile(scale: scale)
@@ -266,16 +399,13 @@ final class SceneView: NSView {
     private func layoutPlate() {
         let W = bounds.width, H = bounds.height
         guard W > 0, H > 0 else { return }
-        let pw = space.size.width, ph = space.size.height
-        let s = max(W / pw, H / ph)
-        let sw = pw * s, sh = ph * s
         let f = config?.focalPoint ?? [0.5, 0.5]
-        let ox = min(0, max(W - sw, W / 2 - CGFloat(f[0]) * sw))
-        let oy = min(0, max(H - sh, H / 2 - CGFloat(1 - f[1]) * sh))
+        let fit = Framing.layout(plate: space.size, view: bounds.size, focal: CGPoint(x: f[0], y: f[1]),
+                                 content: content, zoom: zoom)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        plate.position = CGPoint(x: ox, y: oy)
-        plate.transform = CATransform3DMakeScale(s, s, 1)
+        plate.position = fit.origin
+        plate.transform = CATransform3DMakeScale(fit.scale, fit.scale, 1)
         CATransaction.commit()
     }
 }

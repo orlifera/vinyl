@@ -28,9 +28,18 @@ CLIENT_ID="${SPOTIFY_CLIENT_ID:-}"
 rm -rf "$OUT" && mkdir -p "$OUT"/{assets,gen,classes,dex,res-gen/values}
 
 echo "==> Scene art (from the Mac app)"
-[[ -x build/Vinyl.app/Contents/MacOS/Vinyl ]] || scripts/build-app.sh
+[[ -x build/Vinyl.app/Contents/MacOS/Vinyl && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/DeskPlates.swift \
+   && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/Scene/PlaceholderPlates.swift \
+   && build/Vinyl.app/Contents/MacOS/Vinyl -nt Sources/App/VinylApp.swift ]] || scripts/build-app.sh
+# Detailed turntable, at 1.6× so the zoomed-in "Turntable size" settings stay sharp.
+export VINYL_DETAILED=1 VINYL_EXPORT_SCALE=1.6
 VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes" build/Vinyl.app/Contents/MacOS/Vinyl
-[[ -f "$OUT/assets/scenes/record.png" ]] || { echo "scene export failed" >&2; exit 1; }
+for theme in green wine gray; do
+  VINYL_EXPORT_TV="$ROOT/$OUT/assets/scenes-$theme" VINYL_THEME=$theme build/Vinyl.app/Contents/MacOS/Vinyl
+  # Record, label and sleeve don't change with the theme: keep one copy, in scenes/.
+  rm -f "$OUT/assets/scenes-$theme"/{record,label,sleeve}.png
+done
+[[ -f "$OUT/assets/scenes/record.png" && -f "$OUT/assets/scenes-gray/stack0.png" ]] || { echo "scene export failed" >&2; exit 1; }
 
 cat > "$OUT/res-gen/values/config.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
