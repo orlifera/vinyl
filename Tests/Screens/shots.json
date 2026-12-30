@@ -5,9 +5,9 @@
   "shots": [
     {"name": "menu-light", "env": {"SHOT_LOOK": "light", "VINYL_PLAYING": "1"}},
     {"name": "menu-dark", "env": {"SHOT_LOOK": "dark"}, "settings": {"scene": "listening-room", "theme": "green", "detailedDeck": "YES", "turntableSize": "large", "showLyrics": "YES", "displayMode": "main"}},
-    {"name": "scene-turntable", "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "turntable"}},
-    {"name": "scene-listening-room", "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "listening-room", "detailedDeck": "YES"}},
-    {"name": "scene-listening-room-green", "env": {"VINYL_SCENE": "1"}, "settings": {"scene": "listening-room", "theme": "green"}},
-    {"name": "scene-after-hours", "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "after-hours", "detailedDeck": "YES", "theme": "wine"}}
+    {"name": "scene-turntable", "slack": 8, "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "turntable"}},
+    {"name": "scene-listening-room", "slack": 8, "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "listening-room", "detailedDeck": "YES"}},
+    {"name": "scene-listening-room-green", "slack": 8, "env": {"VINYL_SCENE": "1"}, "settings": {"scene": "listening-room", "theme": "green"}},
+    {"name": "scene-after-hours", "slack": 8, "env": {"VINYL_SCENE": "1", "VINYL_PLAYING": "1"}, "settings": {"scene": "after-hours", "detailedDeck": "YES", "theme": "wine"}}
   ]
 }
