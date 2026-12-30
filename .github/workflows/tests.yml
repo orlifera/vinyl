@@ -1,0 +1,48 @@
+# Runs the Swift tests on every push and draws the badges, which live on the "badges" branch.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test
+        run: swift test --enable-code-coverage
+      - name: Coverage
+        id: coverage
+        run: |
+          percent=$(python3 scripts/badges.py coverage "$(swift test --show-codecov-path)")
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+          echo "Coverage: $percent%" >> "$GITHUB_STEP_SUMMARY"
+  badges:
+    needs: test
+    if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.test.result == 'success' || needs.test.result == 'failure') }}
+    runs-on: ubuntu-latest
+    concurrency: badges
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Draw and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTS: ${{ needs.test.result == 'success' && 'passing' || 'failing' }}
+          COVERAGE: ${{ needs.test.outputs.coverage }}
+        run: |
+          version=$(python3 -c "import plistlib; print(plistlib.load(open('Resources/Info.plist', 'rb'))['CFBundleShortVersionString'])")
+          # Failed tests give no coverage: keep the last one.
+          if [ -z "$COVERAGE" ] && git fetch -q origin badges; then COVERAGE=$(git show FETCH_HEAD:badges.json | jq -r '.coverage // empty'); fi
+          python3 scripts/badges.py draw "$RUNNER_TEMP/badges" "$TESTS" "${version#v}" "$COVERAGE"
+          cd "$RUNNER_TEMP/badges"
+          git init -q -b badges
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Badges for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" badges

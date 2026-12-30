@@ -11,6 +11,8 @@ Native Swift on the Mac, with versions for Windows and Fire TV.
 
 [**Download**](https://github.com/orlifera/vinyl/releases/tag/latest) · [Using it](#using-it) · [Windows](docs/windows.md) · [Fire TV](firetv/README.md) · [Privacy](#privacy) · [Build it](#build-it)
 
+[![Tests](https://raw.githubusercontent.com/orlifera/vinyl/badges/tests.svg)](https://github.com/orlifera/vinyl/actions/workflows/tests.yml) [![Coverage](https://raw.githubusercontent.com/orlifera/vinyl/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/vinyl/badges/version.svg)](https://github.com/orlifera/vinyl/releases/tag/latest)
+
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF) ![MIT license](https://img.shields.io/badge/license-MIT-3DA639)
 
 <img src="site/day-green.webp" alt="The Listening Room scene in green: a turntable on a desk in daylight, with an album on a stand">
@@ -133,6 +135,10 @@ You need Xcode 15 or later, or the Command Line Tools with Swift 5.9.
 <https://vinyl-desktop.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the apps from the `latest` release (or the tag you give it), checks them, fills in the sizes and checksums, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`. `SITE_URL` sets the address the page gives to search engines.
 
 The old address, `vinyl-for-friends.netlify.app`, redirects there. Keep it: the Fire TV app signs in to Spotify through its `spotify-callback.html`. `scripts/deploy-old-address.sh` publishes it.
+
+## Tests
+
+GitHub runs the tests on every push. Coverage is the share of lines in `Sources`, the whole Mac app, that the Swift tests run. Most of the app is drawing code, which has no tests.
 
 ## License and credits
 
