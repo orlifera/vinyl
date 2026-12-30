@@ -138,7 +138,7 @@ The old address, `vinyl-for-friends.netlify.app`, redirects there. Keep it: the 
 
 ## Tests
 
-GitHub runs the Swift tests on every push, and shows in each run how much of the Mac app they cover. Most of the app is drawing code, which has no tests.
+GitHub runs the Swift tests on every push, and shows in each run how much of the Mac app they cover. Most of the app is drawing code, which that number leaves uncovered. For that part, GitHub draws the menu and the scenes with an invented song and compares them, pixel by pixel, with the pictures in `Tests/Screens`. After a change you want, let GitHub draw the new ones, take them with `swift -O scripts/screens.swift accept`, look at them and commit them.
 
 ## License and credits
 

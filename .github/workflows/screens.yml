@@ -1,0 +1,26 @@
+# Draws the main screens with invented data and compares them with the pictures in Tests/Screens.
+name: Screens
+on:
+  push:
+    branches-ignore: [badges]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: scripts/debug-app.sh
+      - name: Compare
+        run: swift -O scripts/screens.swift
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: build/screens
+          if-no-files-found: error

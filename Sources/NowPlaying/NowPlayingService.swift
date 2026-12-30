@@ -26,6 +26,10 @@ final class NowPlayingService: ObservableObject {
     static let shared = NowPlayingService()
 
     @Published private(set) var state = NowPlayingState()
+    #if DEBUG
+    /// An invented song, for the pictures of the tests.
+    func sample(_ s: NowPlayingState) { state = s }
+    #endif
     /// Previously shown album covers, most recent first (After Hours' stack).
     @Published private(set) var history: [NSImage] = []
     private var historyKeys: [String] = []

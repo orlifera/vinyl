@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             print("menu size: \(host.fittingSize)")
             exit(0)
         }
+        #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["VINYL_SHOT"] { Shots.take(to: path); return }
+        #endif
         NowPlayingService.shared.start()
         desktop = DesktopWindowController(settings: .shared, nowPlaying: .shared)
 
