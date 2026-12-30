@@ -11,7 +11,7 @@ Native Swift on the Mac, with versions for Windows and Fire TV.
 
 [**Download**](https://github.com/orlifera/vinyl/releases/tag/latest) · [Using it](#using-it) · [Windows](docs/windows.md) · [Fire TV](firetv/README.md) · [Privacy](#privacy) · [Build it](#build-it)
 
-[![Tests](https://raw.githubusercontent.com/orlifera/vinyl/badges/tests.svg)](https://github.com/orlifera/vinyl/actions/workflows/tests.yml) [![Coverage](https://raw.githubusercontent.com/orlifera/vinyl/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/vinyl/badges/version.svg)](https://github.com/orlifera/vinyl/releases/tag/latest)
+[![Tests](https://raw.githubusercontent.com/orlifera/vinyl/badges/tests.svg)](https://github.com/orlifera/vinyl/actions/workflows/tests.yml) [![Version](https://raw.githubusercontent.com/orlifera/vinyl/badges/version.svg)](https://github.com/orlifera/vinyl/releases/tag/latest)
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF) ![MIT license](https://img.shields.io/badge/license-MIT-3DA639)
 
@@ -138,7 +138,7 @@ The old address, `vinyl-for-friends.netlify.app`, redirects there. Keep it: the 
 
 ## Tests
 
-GitHub runs the tests on every push. Coverage is the share of lines in `Sources`, the whole Mac app, that the Swift tests run. Most of the app is drawing code, which has no tests.
+GitHub runs the Swift tests on every push, and shows in each run how much of the Mac app they cover. Most of the app is drawing code, which has no tests.
 
 ## License and credits
 
