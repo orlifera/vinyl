@@ -87,6 +87,13 @@ lyric changing), so Vinyl stays at about 0% CPU between those.
 
 <img src="site/lyrics.webp" alt="After Hours up close, with the song, its progress and the lyrics along the bottom of the desktop">
 
+## Goes well with
+
+Two more live wallpapers, for macOS 26 and later on Apple silicon:
+
+- [Persiana](https://github.com/orlifera/persiana) lays the light of a window over Vinyl. It follows the real sun and the clouds.
+- [Oblò](https://github.com/orlifera/oblo) is an underwater scene that follows the day. It covers Vinyl, so use one at a time.
+
 ## Your own photo plates
 
 The scenes are drawn in code, with CC0 photo textures for the wood and plaster. To make them
