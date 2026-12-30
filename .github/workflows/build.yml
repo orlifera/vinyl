@@ -72,6 +72,19 @@ jobs:
             build/windows/Vinyl-win-arm64.zip.sha256
           if-no-files-found: error
 
+      # After the upload, so that the live test can't change what is published.
+      - name: See it on a real desktop
+        shell: pwsh
+        run: windows/tests/live/live.ps1
+
+      - name: Upload the pictures of the desktop
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-live
+          path: build/live
+          if-no-files-found: ignore
+
       - name: Upload plates
         uses: actions/upload-artifact@v4
         with:
