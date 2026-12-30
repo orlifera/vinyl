@@ -176,6 +176,7 @@ internal sealed class DesktopWindow : Window
 {
     private IntPtr hwnd;
     private bool bottomMost;
+    private DesktopSurface? surface;
 
     public DesktopWindow(SceneView view)
     {
@@ -202,8 +203,9 @@ internal sealed class DesktopWindow : Window
         Native.SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0, 1000, out _);
 
         // Windows 11 24H2 and later: the WorkerW is a child of Progman, behind SHELLDLL_DefView.
+        // The scene goes between the two, on a surface of its own (see DesktopSurface).
         var child = Native.FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
-        if (child != IntPtr.Zero) return child;
+        if (child != IntPtr.Zero) return Native.FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero ? progman : child;
 
         // Earlier: the top-level WorkerW right after the one that hosts SHELLDLL_DefView.
         IntPtr workerw = IntPtr.Zero;
@@ -232,9 +234,15 @@ internal sealed class DesktopWindow : Window
             long style = Native.GetWindowLongPtr(hwnd, Native.GWL_STYLE).ToInt64();
             style = (style & ~(Native.WS_POPUP | Native.WS_CAPTION | Native.WS_THICKFRAME)) | Native.WS_CHILD;
             Native.SetWindowLongPtr(hwnd, Native.GWL_STYLE, new IntPtr(style));
-            Native.SetParent(hwnd, host);
             var p = new Native.POINT { X = bounds.Left, Y = bounds.Top };
             Native.ScreenToClient(host, ref p);
+            if (Native.ClassName(host) == "Progman")
+            {
+                surface = new DesktopSurface(host, p, bounds);
+                host = surface.Handle;
+                p = default;
+            }
+            Native.SetParent(hwnd, host);
             Native.SetWindowPos(hwnd, IntPtr.Zero, p.X, p.Y, bounds.Width, bounds.Height, flags | Native.SWP_NOZORDER);
             Show();
             Native.SetWindowPos(hwnd, IntPtr.Zero, p.X, p.Y, bounds.Width, bounds.Height, flags | Native.SWP_NOZORDER);
@@ -246,6 +254,13 @@ internal sealed class DesktopWindow : Window
             Show();
             Native.SetWindowPos(hwnd, Native.HWND_BOTTOM, bounds.Left, bounds.Top, bounds.Width, bounds.Height, flags);
         }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        surface?.DestroyHandle();
+        surface = null;
     }
 
     private IntPtr KeepAtBottom(IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -260,5 +275,27 @@ internal sealed class DesktopWindow : Window
             }
         }
         return IntPtr.Zero;
+    }
+}
+
+/// From Windows 11 24H2 on, Explorer's desktop has no surface to draw on, so a normal window inside it
+/// exists but can't be seen. A layered window brings its own surface, and WPF won't make one, so this
+/// plain window holds the scene, right under the icons.
+internal sealed class DesktopSurface : Forms.NativeWindow
+{
+    public DesktopSurface(IntPtr progman, Native.POINT at, Native.RECT bounds)
+    {
+        const long clipChildren = 0x02000000L;
+        CreateHandle(new Forms.CreateParams
+        {
+            Caption = "Vinyl Surface",
+            Parent = progman,
+            X = at.X, Y = at.Y, Width = bounds.Width, Height = bounds.Height,
+            Style = unchecked((int)(Native.WS_CHILD | clipChildren)),
+            ExStyle = unchecked((int)(Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW)),
+        });
+        Native.SetLayeredWindowAttributes(Handle, 0, 255, 2 /* LWA_ALPHA */);
+        var icons = Native.FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+        Native.SetWindowPos(Handle, icons, at.X, at.Y, bounds.Width, bounds.Height, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
     }
 }

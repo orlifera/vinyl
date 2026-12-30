@@ -32,7 +32,7 @@ dotnet test windows/tests/Vinyl.Core.Tests     # scene model, plates, spin, now-
 |---|---|
 | Spotify / Music via notifications + AppleScript; asks for Automation access | The system media sessions (what the volume flyout shows), filtered to Spotify and Apple Music. No permission prompt, so there's no "Allow access to …" row |
 | Spotify artwork URL (~2000 px) | The session thumbnail, upgraded to 1000 px from the iTunes Search API when it's the same album, as the Mac app does for Music |
-| Window at desktop level | A window per monitor parented to Explorer's WorkerW (under the icons). Handles the Windows 11 24H2 layout. If no WorkerW is found it falls back to a bottom-most window |
+| Window at desktop level | A window per monitor parented to Explorer's WorkerW (under the icons). On Windows 11 24H2 and later the desktop has no surface to draw on, so the scene sits in a layered window of its own between the icons and the wallpaper. If no WorkerW is found it falls back to a bottom-most window |
 | Hide background: a transparent window | Draws your own wallpaper (per monitor, same fit) behind the turntable |
 | Low Power Mode | Energy Saver (battery saver) |
 | Core Animation: homography, multiply blends, endless rotation | Skia bakes the sleeve warp, tint and lighting into static layers. Only the spin is live (a WPF animation). Over the spinning record the lighting blend becomes a grey shade, which is exact for grey light |
