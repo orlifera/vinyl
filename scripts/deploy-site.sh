@@ -42,7 +42,7 @@ sed -e "s|__SITE_URL__|$SITE_URL|g" \
 for f in robots.txt sitemap.xml; do
   sed -e "s|__SITE_URL__|$SITE_URL|g" -e "s/__DATE__/$(date +%F)/g" "site/$f" > "$OUT/$f"
 done
-cp site/*.webp site/*.woff2 site/icon.png site/apple-touch-icon.png site/share.jpg site/_headers site/spotify-callback.html "$OUT/"
+cp site/*.webp site/*.woff2 site/icon.png site/apple-touch-icon.png site/share.jpg site/_headers site/_redirects site/spotify-callback.html "$OUT/"
 
 [ "${DRY_RUN:-}" = 1 ] && exit 0
 netlify deploy --prod --no-build --dir "$OUT" --site "${NETLIFY_SITE:-bfa0f05e-e6ac-4f99-a034-de212ef87ec5}"
