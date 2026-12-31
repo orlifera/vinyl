@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import VinylCore
 
 /// One borderless window per screen at desktop level, under the icons and every app.
 final class DesktopWindowController {
@@ -180,7 +181,7 @@ final class DesktopWindowController {
         let s = nowPlaying.state
         let active = s.source != nil
         if s.isPlaying { pausedAt = nil } else if active, pausedAt == nil { pausedAt = Date() }
-        let recent = s.isPlaying || (pausedAt.map { Date().timeIntervalSince($0) < 60 } ?? false)
+        let recent = Captions.recent(isPlaying: s.isPlaying, pausedAt: pausedAt, now: Date())
         captionTimer?.invalidate()
         captionTimer = nil
         if active, !s.isPlaying, recent, let p = pausedAt {
@@ -190,13 +191,12 @@ final class DesktopWindowController {
             captionTimer = t
         }
         let show = active && recent
-        let title = settings.showSubtitle && show ? s.title : nil
-        let artist = settings.showSubtitle && show ? (s.artist.isEmpty ? s.album : s.artist) : nil
-        let progress: (Double, Double)? = settings.showProgress && show && s.duration > 0
-            ? (s.elapsed() / s.duration, s.isPlaying && work.progressAnimated ? 1 / s.duration : 0) : nil
+        let song = Captions.song(shown: settings.showSubtitle && show, title: s.title, artist: s.artist, album: s.album)
+        let progress = Captions.progress(shown: settings.showProgress && show, elapsed: s.elapsed(), duration: s.duration,
+                                         moving: s.isPlaying && work.progressAnimated)
         views.forEach {
-            $0.captions.setSong(title: title, artist: artist)
-            $0.captions.setProgress(progress.map { (fraction: $0.0, perSecond: $0.1) })
+            $0.captions.setSong(title: song.title, artist: song.artist)
+            $0.captions.setProgress(progress)
         }
         LyricsService.shared.enabled = settings.showLyrics
         if settings.showLyrics, active {
@@ -213,19 +213,14 @@ final class DesktopWindowController {
         lyricTimer = nil
         let s = nowPlaying.state
         let lines = LyricsService.shared.lines
-        let key = "\(s.title)|\(s.artist)|\(s.album)"
+        let key = LyricsQuery.key(title: s.title, artist: s.artist, album: s.album)
         guard settings.showLyrics, s.isPlaying, LyricsService.shared.trackKey == key, !lines.isEmpty, !allSuspended else {
             views.forEach { $0.captions.setLyric(now: nil, next: nil) }
             return
         }
-        let t = s.elapsed()
-        let i = LRC.index(at: t, in: lines)
-        let now = i.map { lines[$0].text }
-        let nextIndex = (i ?? -1) + 1
-        let next = nextIndex < lines.count ? lines[nextIndex].text : nil
-        views.forEach { $0.captions.setLyric(now: now ?? (next == nil ? nil : "♪"), next: next) }
-        if nextIndex < lines.count {
-            let wait = max(0.05, lines[nextIndex].time - t)
+        let shown = LRC.display(at: s.elapsed(), in: lines)
+        views.forEach { $0.captions.setLyric(now: shown.now, next: shown.next) }
+        if let wait = shown.wait {
             let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in self?.updateLyric() }
             RunLoop.main.add(timer, forMode: .common)
             lyricTimer = timer

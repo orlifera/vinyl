@@ -1,4 +1,5 @@
 import AppKit
+import VinylCore
 
 /// Apple Music: distributed notification for changes, AppleScript for position and
 /// embedded artwork, iTunes Search API when there's no (or only small) embedded art.
@@ -44,16 +45,10 @@ final class MusicBridge: NSObject, PlayerBridge {
     }
 
     @objc private func playerInfo(_ note: Notification) {
-        let info = note.userInfo ?? [:]
-        let state = PlayerSnapshot.state(from: info["Player State"] as? String)
-        guard state != .stopped else { onSnapshot?(.stopped); return }
-        let track = TrackInfo(title: info["Name"] as? String ?? "",
-                              artist: info["Artist"] as? String ?? "",
-                              album: info["Album"] as? String ?? "",
-                              duration: ((info["Total Time"] as? NSNumber)?.doubleValue ?? 0) / 1000)
+        let snap = PlayerSnapshot.notification(note.userInfo ?? [:], from: source)
         // No position in this notification; the service carries it over and refresh() fixes it.
-        onSnapshot?(PlayerSnapshot(state: state, track: track, position: nil))
-        refresh()
+        onSnapshot?(snap)
+        if snap.state != .stopped { refresh() }
     }
 
     func refresh() {
@@ -61,15 +56,7 @@ final class MusicBridge: NSObject, PlayerBridge {
             guard let self else { return }
             switch result {
             case .success(let d):
-                let state = PlayerSnapshot.state(from: d.item(1)?.string)
-                guard state != .stopped else {
-                    var s = PlayerSnapshot.stopped; s.fromScript = true
-                    self.onSnapshot?(s); return
-                }
-                let track = TrackInfo(title: d.item(2)?.string ?? "", artist: d.item(3)?.string ?? "",
-                                      album: d.item(4)?.string ?? "", duration: d.item(5)?.number ?? 0)
-                self.onSnapshot?(PlayerSnapshot(state: state, track: track, position: d.item(6)?.number,
-                                                fromScript: true))
+                self.onSnapshot?(PlayerSnapshot.script(d, from: self.source))
             case .failure(let f):
                 self.onScriptFailure?(f)
             }
@@ -87,17 +74,14 @@ final class MusicBridge: NSObject, PlayerBridge {
             let embedded = (try? result.get()).flatMap { d -> NSImage? in
                 d.descriptorType == typeUnicodeText ? nil : NSImage(data: d.data)
             }
-            if let embedded, ArtworkCache.pixelWidth(embedded) >= 1000 { done(embedded); return }
+            let width = embedded.map { ArtworkCache.pixelWidth($0) }
+            if !Artwork.needsStore(embeddedWidth: width) { done(embedded); return }
             // Missing (some streamed tracks) or too small for the sleeve: try the store.
             ArtworkCache.searchITunes(track: track) { found, matched in
                 guard let found else { done(embedded); return }
-                if embedded == nil {
-                    done(found)                       // anything beats a blank sleeve
-                } else if matched, ArtworkCache.pixelWidth(found) > ArtworkCache.pixelWidth(embedded) {
-                    done(found)                       // same album, sharper
-                } else {
-                    done(embedded)                    // never swap real art for a guess
-                }
+                // Anything beats a blank sleeve; the same album, sharper, replaces it; real art is never swapped for a guess.
+                let store = Artwork.prefersStore(embeddedWidth: width, storeWidth: ArtworkCache.pixelWidth(found), matched: matched)
+                done(store ? found : embedded)
             }
         }
     }

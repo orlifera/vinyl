@@ -2,10 +2,10 @@ import CoreGraphics
 
 /// How the plate fills a screen: aspect-fill with the focal point centred (as always), and with a
 /// zoom above 1 the camera moves in on `content` (the sleeve and deck), never further than fits.
-enum Framing {
+public enum Framing {
     /// `focal` and `content` are normalized, y down. Returns the plate's scale and its origin in
     /// the view (Core Animation, y up).
-    static func layout(plate: CGSize, view: CGSize, focal: CGPoint, content: CGRect, zoom: CGFloat)
+    public static func layout(plate: CGSize, view: CGSize, focal: CGPoint, content: CGRect, zoom: CGFloat)
         -> (scale: CGFloat, origin: CGPoint) {
         let base = max(view.width / plate.width, view.height / plate.height)
         let fit = min(1 / max(0.01, content.width * 1.06), 1 / max(0.01, content.height * 1.06))
@@ -30,7 +30,7 @@ enum Framing {
 
     /// The sleeve plus the deck around the record (and the lower 80% of the painting, when there
     /// is one), normalized, y down.
-    static func content(config: SceneConfig, plate: CGSize, wallArt: CGRect?) -> CGRect {
+    public static func content(config: SceneConfig, plate: CGSize, wallArt: CGRect?) -> CGRect {
         let r = config.record
         let cx = r.center[0] * plate.width, cy = r.center[1] * plate.height, rad = r.radiusX * plate.width
         var box = CGRect(x: cx - rad * 1.1, y: cy - rad * 0.9, width: rad * 3.1, height: rad * 1.95)

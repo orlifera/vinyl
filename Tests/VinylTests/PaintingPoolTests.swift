@@ -2,6 +2,7 @@ import XCTest
 import ImageIO
 import UniformTypeIdentifiers
 @testable import Vinyl
+@testable import VinylCore
 
 final class PaintingPoolTests: XCTestCase {
     private var dir: URL!

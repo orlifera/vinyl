@@ -6,7 +6,9 @@ let package = Package(
     name: "Vinyl",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Vinyl", path: "Sources"),
-        .testTarget(name: "VinylTests", dependencies: ["Vinyl"], path: "Tests/VinylTests"),
+        // The app's logic: no windows, no drawing. The tests cover all of it.
+        .target(name: "VinylCore", path: "Sources/Core"),
+        .executableTarget(name: "Vinyl", dependencies: ["VinylCore"], path: "Sources", exclude: ["Core"]),
+        .testTarget(name: "VinylTests", dependencies: ["Vinyl", "VinylCore"], path: "Tests/VinylTests"),
     ]
 )

@@ -3,6 +3,7 @@ import AppKit
 import Metal
 import QuartzCore
 import SwiftUI
+import VinylCore
 
 /// The menu and the scenes with an invented song, drawn into a file for the tests of the screens (Tests/Screens).
 /// VINYL_SCENE=1 draws the scene chosen in the settings, anything else the menu. Not part of release builds.

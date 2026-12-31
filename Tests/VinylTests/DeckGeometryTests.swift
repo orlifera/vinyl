@@ -1,5 +1,6 @@
 import XCTest
 @testable import Vinyl
+@testable import VinylCore
 
 final class DeckGeometryTests: XCTestCase {
     private let recordCenter = CGPoint(x: 901, y: 625)   // listening-room scene.json, plate points

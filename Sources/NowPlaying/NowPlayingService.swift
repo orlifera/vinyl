@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import VinylCore
 
 struct NowPlayingState {
     var source: PlayerSource?
@@ -16,8 +17,7 @@ struct NowPlayingState {
 
     /// Position extrapolated to `date` (progress keeps moving between polls).
     func elapsed(at date: Date = Date()) -> Double {
-        let p = position + (isPlaying ? date.timeIntervalSince(positionDate) : 0)
-        return duration > 0 ? min(max(0, p), duration) : max(0, p)
+        Playback.elapsed(position: position, since: positionDate, isPlaying: isPlaying, duration: duration, at: date)
     }
 }
 
@@ -45,20 +45,8 @@ final class NowPlayingService: ObservableObject {
     /// While lyrics show on the desktop, poll the position every 2 s so they stay in sync.
     var fastPolling = false { didSet { if fastPolling != oldValue { schedulePolling() } } }
 
-    private struct Entry {
-        var snap: PlayerSnapshot
-        var playingSince: Date?
-        var updated: Date
-        var positionDate: Date
-
-        func position(at date: Date) -> Double {
-            let p = snap.position ?? 0
-            return snap.state == .playing ? p + date.timeIntervalSince(positionDate) : p
-        }
-    }
-
     private let bridges: [PlayerBridge] = [SpotifyBridge(), MusicBridge()]
-    private var entries: [PlayerSource: Entry] = [:]
+    private var entries: [PlayerSource: PlayerEntry] = [:]
     private var artworkKey: String?
     private var timer: Timer?
     private var started = false
@@ -76,7 +64,7 @@ final class NowPlayingService: ObservableObject {
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  let source = PlayerSource.allCases.first(where: { $0.bundleID == app.bundleIdentifier })
+                  let source = PlayerSource(bundleID: app.bundleIdentifier)
             else { return }
             self?.apply(.stopped, from: source)
         }
@@ -87,23 +75,7 @@ final class NowPlayingService: ObservableObject {
     private func apply(_ snap: PlayerSnapshot, from source: PlayerSource) {
         SpinController.trace("now playing: \(source.rawValue) \(snap.state) '\(snap.track?.title ?? "-")' script=\(snap.fromScript)")
         if snap.fromScript, let i = deniedSources.firstIndex(of: source) { deniedSources.remove(at: i) }
-        let now = Date()
-        let old = entries[source]
-
-        if snap.state == .stopped || snap.track == nil {
-            entries[source] = nil
-        } else {
-            var merged = snap
-            if let old, old.snap.track?.trackKey == snap.track?.trackKey {
-                if merged.artworkURL == nil { merged.artworkURL = old.snap.artworkURL }
-                if merged.position == nil { merged.position = old.position(at: now) }
-                if (merged.track?.duration ?? 0) == 0 { merged.track?.duration = old.snap.track?.duration ?? 0 }
-            }
-            if merged.position == nil { merged.position = 0 }
-            let wasPlaying = old?.snap.state == .playing
-            let since: Date? = snap.state == .playing ? (wasPlaying ? old?.playingSince : now) : nil
-            entries[source] = Entry(snap: merged, playingSince: since, updated: now, positionDate: now)
-        }
+        entries[source] = PlayerEntry.merging(snap, into: entries[source], now: Date())
         recompute()
     }
 
@@ -114,15 +86,7 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    /// Prefer the player that most recently started playing; otherwise the most
-    /// recently updated paused one.
-    private var activeSource: PlayerSource? {
-        let playing = entries.filter { $0.value.snap.state == .playing }
-        if let p = playing.max(by: { ($0.value.playingSince ?? .distantPast) < ($1.value.playingSince ?? .distantPast) }) {
-            return p.key
-        }
-        return entries.max(by: { $0.value.updated < $1.value.updated })?.key
-    }
+    private var activeSource: PlayerSource? { Playback.activeSource(entries) }
 
     private func recompute() {
         var s = state
@@ -195,9 +159,7 @@ final class NowPlayingService: ObservableObject {
 
     private func schedulePolling() {
         let anyPlaying = entries.values.contains { $0.snap.state == .playing }
-        // Progress is extrapolated locally; polling just corrects drift. Every second
-        // while the menu is open, otherwise rarely to keep idle CPU low.
-        let interval: TimeInterval? = anyPlaying ? (menuVisible ? 1 : fastPolling ? 2 : 15) : nil
+        let interval = Playback.pollInterval(anyPlaying: anyPlaying, menuVisible: menuVisible, fastPolling: fastPolling)
         if timer?.timeInterval == interval { return }
         timer?.invalidate()
         timer = nil

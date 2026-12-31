@@ -1,6 +1,7 @@
 import AppKit
 import QuartzCore
 import CoreImage
+import VinylCore
 
 /// Hosts one scene's layer tree. All scene layers live in `plate`, a container in
 /// plate coordinates (1920 wide); aspect-fill + focal point is applied once to it.
@@ -222,13 +223,11 @@ final class SceneView: NSView {
 
     private func placeFaderCap(animated: Bool) {
         guard let d = deck else { return }
-        let v = CGFloat(volume ?? 0.5)
-        let x = d.volumeFrom.x + (d.volumeTo.x - d.volumeFrom.x) * v
-        let y = d.volumeFrom.y + (d.volumeTo.y - d.volumeFrom.y) * v
+        let cap = d.faderPoint(volume: volume)
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
         CATransaction.setAnimationDuration(0.25)
-        faderCap.position = space.point([Double(x / space.size.width), Double((y - 1) / space.size.height)])
+        faderCap.position = space.point([Double(cap.x / space.size.width), Double((cap.y - 1) / space.size.height)])
         faderCap.opacity = volume == nil ? 0.55 : 1
         CATransaction.commit()
     }

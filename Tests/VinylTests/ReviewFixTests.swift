@@ -1,5 +1,6 @@
 import XCTest
 @testable import Vinyl
+@testable import VinylCore
 
 /// Tests for the final review's Important findings.
 final class ReviewFixTests: XCTestCase {

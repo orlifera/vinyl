@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import VinylCore
 
 /// Where a scene's files come from. The user's folder wins over the app bundle, file
 /// by file, so photo plates and calibrated geometry can be dropped in without rebuilding:
@@ -71,19 +72,18 @@ enum SceneAssets {
 }
 
 extension SceneConfig {
-    /// 4 decimals is ~0.2 px on a 5K plate; keeps scene.json readable.
-    func rounded() -> SceneConfig {
-        func r(_ v: Double) -> Double { (v * 10000).rounded() / 10000 }
-        func rq(_ q: QuadConfig) -> QuadConfig {
-            var q = q; q.corners = q.corners.map { $0.map(r) }; return q
+    static func load(_ id: SceneID) -> SceneConfig {
+        if let url = SceneAssets.url(id, "scene.json"), let data = try? Data(contentsOf: url) {
+            do { return try JSONDecoder().decode(SceneConfig.self, from: data) }
+            catch { NSLog("Vinyl: bad scene.json at \(url.path): \(error)") }
         }
-        var c = self
-        c.sleeve = sleeve.map(rq)
-        c.stack = stack?.map(rq)
-        c.record.center = record.center.map(r)
-        c.record.radiusX = r(record.radiusX)
-        c.record.radiusY = r(record.radiusY)
-        c.focalPoint = focalPoint?.map(r)
-        return c
+        return builtin(id)
+    }
+}
+
+extension SceneFeatures {
+    /// The user supplied photo plates for this scene.
+    static func hasPhotoPlates(_ id: SceneID) -> Bool {
+        SceneAssets.url(id, "background.png") != nil
     }
 }

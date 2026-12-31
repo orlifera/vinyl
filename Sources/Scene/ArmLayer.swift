@@ -1,23 +1,6 @@
 import AppKit
 import QuartzCore
-
-/// Timing of a tonearm move: lift (first 18%), swing (eased), set down (last 18%).
-enum ArmMotion {
-    static let duration: CFTimeInterval = 1.7
-    static let maxLift: CGFloat = 12
-
-    static func state(from: CGFloat, to: CGFloat, t: Double) -> (angle: CGFloat, lift: CGFloat) {
-        let t = min(1, max(0, t))
-        var swing = min(1, max(0, (t - 0.18) / 0.64))
-        swing = swing * swing * (3 - 2 * swing)
-        var up = t < 0.18 ? t / 0.18 : t > 0.82 ? (1 - t) / 0.18 : 1
-        up = up * up * (3 - 2 * up)
-        return (from + (to - from) * CGFloat(swing), maxLift * CGFloat(up))
-    }
-
-    /// Big moves (rest ↔ record) are animated; small ones (following the song) aren't.
-    static func isBigMove(from: CGFloat, to: CGFloat) -> Bool { abs(to - from) > 0.08 }
-}
+import VinylCore
 
 /// The tonearm, drawn in 3D at its current angle (shadow, counterweight, S-shaped tube, gimbal,
 /// headshell): on its rest when paused, on the record while playing, following the song. Only
@@ -42,9 +25,7 @@ final class ArmLayer: CALayer {
         self.arm = arm
         self.recordCenter = recordCenter
         self.recordRadius = recordRadius
-        let reach = arm.length + 40
-        region = CGRect(x: arm.ground.x - reach, y: arm.ground.y - arm.pivotHeight - 50,
-                        width: 2 * reach, height: arm.pivotHeight + 50 + reach * arm.squash + 30)
+        region = arm.swingRegion
         angle = arm.rest
         target = arm.rest
         super.init()
@@ -117,14 +98,9 @@ final class ArmLayer: CALayer {
 
     // MARK: - Drawing (plate points, y down; a port of the TV's SceneView.drawArm)
 
-    private func height(_ u: CGFloat) -> CGFloat {
-        let f = max(0, u) / arm.length
-        return arm.pivotHeight * (1 - f) + (arm.recordHeight + 3) * f + lift * f
-    }
+    private func height(_ u: CGFloat) -> CGFloat { arm.height(at: u, lift: lift) }
 
-    private func bend(_ u: CGFloat) -> CGFloat {
-        0.055 * arm.length * sin(2 * .pi * min(1, max(0, u / (arm.length * 0.86))))
-    }
+    private func bend(_ u: CGFloat) -> CGFloat { arm.bend(at: u) }
 
     private func p(_ u: CGFloat, _ v: CGFloat, _ h: CGFloat) -> CGPoint {
         arm.project(angle: angle, u: u, v: v, height: h)

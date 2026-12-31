@@ -1,5 +1,5 @@
 import AppKit
-import CryptoKit
+import VinylCore
 
 /// Album art cache: memory + ~/Library/Caches/<bundle id>/Artwork.
 final class ArtworkCache {
@@ -18,8 +18,7 @@ final class ArtworkCache {
     }
 
     private func file(_ key: String) -> URL {
-        let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
-        return dir.appendingPathComponent(hash).appendingPathExtension("png")
+        dir.appendingPathComponent(Artwork.cacheName(key)).appendingPathExtension("png")
     }
 
     func image(for key: String, _ done: @escaping (NSImage?) -> Void) {
@@ -57,26 +56,11 @@ final class ArtworkCache {
     /// iTunes Search API fallback; asks for 1000×1000 art. `matched` is true when the
     /// result's album name matches the track's album.
     static func searchITunes(track: TrackInfo, _ done: @escaping (_ image: NSImage?, _ matched: Bool) -> Void) {
-        let term = [track.artist, track.album.isEmpty ? track.title : track.album]
-            .filter { !$0.isEmpty }.joined(separator: " ")
-        guard !term.isEmpty else { done(nil, false); return }
-        var c = URLComponents(string: "https://itunes.apple.com/search")!
-        c.queryItems = [URLQueryItem(name: "term", value: term),
-                        URLQueryItem(name: "entity", value: "album"),
-                        URLQueryItem(name: "limit", value: "5")]
-        URLSession.shared.dataTask(with: c.url!) { data, _, _ in
-            struct Result: Decodable { let collectionName: String?; let artworkUrl100: String? }
-            struct Response: Decodable { let results: [Result] }
-            let results = data.flatMap { try? JSONDecoder().decode(Response.self, from: $0) }?.results ?? []
-            let album = track.album.lowercased()
-            let matchedResult = album.isEmpty ? nil
-                : results.first { ($0.collectionName ?? "").lowercased() == album }
-                ?? results.first { ($0.collectionName ?? "").lowercased().contains(album) }
-            let best = matchedResult ?? results.first
-            let matched = matchedResult != nil
-            guard let small = best?.artworkUrl100 else { DispatchQueue.main.async { done(nil, false) }; return }
-            let big = small.replacingOccurrences(of: #"/\d+x\d+bb"#, with: "/1000x1000bb", options: .regularExpression)
-            guard let url = URL(string: big) else { DispatchQueue.main.async { done(nil, false) }; return }
+        guard let search = Artwork.searchURL(track) else { done(nil, false); return }
+        URLSession.shared.dataTask(with: search) { data, _, _ in
+            guard let (url, matched) = Artwork.storeCover(in: data, album: track.album) else {
+                DispatchQueue.main.async { done(nil, false) }; return
+            }
             download(url) { done($0, matched) }
         }.resume()
     }

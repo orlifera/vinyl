@@ -2,22 +2,40 @@ import CoreGraphics
 
 /// Geometry of the room scenes' live deck parts (tonearm, volume fader, painting), shared by the
 /// Mac scene and the TV export. Plate points, y down.
-struct DeckGeometry: Codable, Equatable {
+public struct DeckGeometry: Codable, Equatable {
     /// The tonearm in 3D: `ground` is the deck point under the pivot; heights are straight up on
     /// screen; angles are in the deck's plane, whose depth the view squashes by `squash`.
-    struct Arm: Codable, Equatable {
-        var ground: CGPoint
-        var pivotHeight, recordHeight, squash, length, angle0, rest: CGFloat
+    public struct Arm: Codable, Equatable {
+        public var ground: CGPoint
+        public var pivotHeight, recordHeight, squash, length, angle0, rest: CGFloat
+
+        public init(ground: CGPoint, pivotHeight: CGFloat, recordHeight: CGFloat, squash: CGFloat, length: CGFloat,
+                    angle0: CGFloat, rest: CGFloat) {
+            self.ground = ground
+            self.pivotHeight = pivotHeight
+            self.recordHeight = recordHeight
+            self.squash = squash
+            self.length = length
+            self.angle0 = angle0
+            self.rest = rest
+        }
     }
 
-    var arm: Arm
-    var volumeFrom, volumeTo: CGPoint
-    var wallArt: CGRect
+    public var arm: Arm
+    public var volumeFrom, volumeTo: CGPoint
+    public var wallArt: CGRect
 
-    static let plateSize = CGSize(width: 1920, height: 1080)
+    public init(arm: Arm, volumeFrom: CGPoint, volumeTo: CGPoint, wallArt: CGRect) {
+        self.arm = arm
+        self.volumeFrom = volumeFrom
+        self.volumeTo = volumeTo
+        self.wallArt = wallArt
+    }
+
+    public static let plateSize = CGSize(width: 1920, height: 1080)
 
     /// plates.json entries for the TV (normalized to the plate, as the rest of plates.json).
-    func plateJSON() -> [String: Any] {
+    public func plateJSON() -> [String: Any] {
         let w = Double(Self.plateSize.width), h = Double(Self.plateSize.height)
         func n(_ p: CGPoint) -> [Double] { [Double(p.x) / w, Double(p.y) / h] }
         return [
@@ -31,7 +49,7 @@ struct DeckGeometry: Codable, Equatable {
     }
 }
 
-extension DeckGeometry.Arm {
+public extension DeckGeometry.Arm {
     /// Deck-plane angle that puts the stylus `d` (plate points, record radius units) from the
     /// record's centre: the arm swings on a circle round the pivot, so solve the triangle and
     /// take the solution nearer the drawn (playing) pose.

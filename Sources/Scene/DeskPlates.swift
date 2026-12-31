@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import CoreImage
+import VinylCore
 
 /// Drawn plates for the 3/4 front scenes (Listening Room, After Hours).
 /// Plate points are 1920×1080, y down. Wood and plaster come from CC0 photo textures

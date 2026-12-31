@@ -1,5 +1,6 @@
 import XCTest
 @testable import Vinyl
+@testable import VinylCore
 
 final class FramingTests: XCTestCase {
     private let plate = CGSize(width: 1920, height: 1080)

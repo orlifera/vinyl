@@ -1,4 +1,5 @@
 import AppKit
+import VinylCore
 
 /// Spotify: distributed notification for changes, AppleScript for artwork URL + position.
 final class SpotifyBridge: NSObject, PlayerBridge {
@@ -34,18 +35,11 @@ final class SpotifyBridge: NSObject, PlayerBridge {
     }
 
     @objc private func playbackChanged(_ note: Notification) {
-        let info = note.userInfo ?? [:]
-        let state = PlayerSnapshot.state(from: info["Player State"] as? String)
-        guard state != .stopped else { onSnapshot?(.stopped); return }
+        let snap = PlayerSnapshot.notification(note.userInfo ?? [:], from: source)
         // Notification data is enough to update immediately; AppleScript then adds
         // the artwork URL and an exact position.
-        let track = TrackInfo(title: info["Name"] as? String ?? "",
-                              artist: info["Artist"] as? String ?? "",
-                              album: info["Album"] as? String ?? "",
-                              duration: ((info["Duration"] as? NSNumber)?.doubleValue ?? 0) / 1000)
-        let position = (info["Playback Position"] as? NSNumber)?.doubleValue
-        onSnapshot?(PlayerSnapshot(state: state, track: track, position: position))
-        refresh()
+        onSnapshot?(snap)
+        if snap.state != .stopped { refresh() }
     }
 
     func refresh() {
@@ -53,17 +47,7 @@ final class SpotifyBridge: NSObject, PlayerBridge {
             guard let self else { return }
             switch result {
             case .success(let d):
-                let state = PlayerSnapshot.state(from: d.item(1)?.string)
-                guard state != .stopped else {
-                    var s = PlayerSnapshot.stopped; s.fromScript = true
-                    self.onSnapshot?(s); return
-                }
-                let track = TrackInfo(title: d.item(2)?.string ?? "", artist: d.item(3)?.string ?? "",
-                                      album: d.item(4)?.string ?? "",
-                                      duration: (d.item(5)?.number ?? 0) / 1000)
-                let url = d.item(7)?.string.flatMap(URL.init(string:))
-                self.onSnapshot?(PlayerSnapshot(state: state, track: track, position: d.item(6)?.number,
-                                                artworkURL: url, fromScript: true))
+                self.onSnapshot?(PlayerSnapshot.script(d, from: self.source))
             case .failure(let f):
                 self.onScriptFailure?(f)
             }
@@ -84,12 +68,9 @@ final class SpotifyBridge: NSObject, PlayerBridge {
         }
     }
 
-    /// Spotify hands out 640 px art. Its CDN also serves a ~2000 px variant of the same
-    /// image id, which the sleeve on a 5K plate needs; fall back to 640 if unavailable.
+    /// The ~2000 px variant of Spotify's cover when its CDN has one; fall back to the 640 px one if unavailable.
     private func download(_ url: URL, _ done: @escaping (NSImage?) -> Void) {
-        let s = url.absoluteString
-        let hiRes = s.contains("ab67616d0000b273")
-            ? URL(string: s.replacingOccurrences(of: "ab67616d0000b273", with: "ab67616d000082c1")) : nil
+        let hiRes = Artwork.spotifyHiRes(url)
         ArtworkCache.download(hiRes ?? url) { image in
             if let image { done(image); return }
             if hiRes != nil { ArtworkCache.download(url, done) } else { done(nil) }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import VinylCore
 
 @main
 struct VinylApp: App {
@@ -256,9 +257,7 @@ struct NowPlayingCard: View {
     }
 
     private func subtitle(_ s: NowPlayingState) -> String {
-        guard s.source != nil else { return "Play something in Spotify or Music" }
-        let who = s.artist.isEmpty ? s.album : s.artist
-        return s.isPlaying ? who : "Paused · \(who)"
+        Playback.subtitle(hasSource: s.source != nil, isPlaying: s.isPlaying, artist: s.artist, album: s.album)
     }
 
     @ViewBuilder private func cover(_ image: NSImage?) -> some View {
@@ -276,9 +275,7 @@ struct NowPlayingCard: View {
     }
 
     static func time(_ t: Double) -> String {
-        let s = Int(t.rounded(.down))
-        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-                         : String(format: "%d:%02d", s / 60, s % 60)
+        Playback.time(t)
     }
 }
 

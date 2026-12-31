@@ -1,5 +1,6 @@
 import XCTest
 @testable import Vinyl
+@testable import VinylCore
 
 final class LyricsTests: XCTestCase {
     func testParsesTimestamps() {

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import VinylCore
 
 /// "Edit scene geometry…": the scene rendered live with draggable handles for the
 /// sleeve corners, record ellipse, stack quads and focal point. Saves scene.json to

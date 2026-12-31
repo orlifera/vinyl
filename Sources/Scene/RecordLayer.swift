@@ -1,5 +1,6 @@
 import AppKit
 import QuartzCore
+import VinylCore
 
 /// Record assembly:
 ///   root     – placed at the record center; in-plane rotation (tiltDeg)
@@ -137,10 +138,6 @@ final class RecordLayer {
 /// steady speed it hands off to an infinite CABasicAnimation so the app does no
 /// per-frame work.
 final class SpinController: NSObject {
-    static let rpm: Double = 100.0 / 3.0
-    static let omega: Double = 2 * .pi * rpm / 60          // rad/s
-    static let spinUp: Double = 0.8
-    static let spinDown: Double = 1.2
     private static let animKey = "spin"
 
     private let layer: CALayer
@@ -181,7 +178,7 @@ final class SpinController: NSObject {
         } else {
             Self.trace("resumed")
             if isSpinning {
-                velocity = -Self.omega
+                velocity = -SpinMotion.omega
                 startSteady(at: now)
             }
         }
@@ -192,7 +189,7 @@ final class SpinController: NSObject {
         isSpinning = on
         if isSuspended { return }          // applied on resume
         let now = CACurrentMediaTime()
-        let target = on ? -Self.omega : 0
+        let (target, duration) = SpinMotion.target(spinning: on)
 
         leaveSteady(at: now)
 
@@ -207,7 +204,7 @@ final class SpinController: NSObject {
             if on { startSteady(at: now) }
             return
         }
-        ramp = (velocity, target, now, on ? Self.spinUp : Self.spinDown)
+        ramp = (velocity, target, now, duration)
         Self.trace("ramp start -> \(on ? "on" : "off")")
         lastTick = now
         tickCount = 0
@@ -217,11 +214,10 @@ final class SpinController: NSObject {
     /// Leave the free-running animation; continue from where it visually is.
     private func leaveSteady(at now: CFTimeInterval) {
         guard let s = steadyStart else { return }
-        angle = s.angle - Self.omega * (now - s.time)
-        angle = angle.truncatingRemainder(dividingBy: 2 * .pi)
+        angle = SpinMotion.steadyAngle(from: s.angle, elapsed: now - s.time)
         layer.removeAnimation(forKey: Self.animKey)
         steadyStart = nil
-        velocity = -Self.omega
+        velocity = -SpinMotion.omega
         apply()
     }
 
@@ -230,7 +226,7 @@ final class SpinController: NSObject {
         let anim = CABasicAnimation(keyPath: "transform.rotation.z")
         anim.fromValue = angle
         anim.toValue = angle - 2 * .pi
-        anim.duration = 2 * .pi / Self.omega
+        anim.duration = SpinMotion.turnTime
         anim.repeatCount = .infinity
         anim.isRemovedOnCompletion = false
         anim.beginTime = layer.convertTime(now, from: nil)
@@ -260,14 +256,12 @@ final class SpinController: NSObject {
     @objc private func tick(_ l: CADisplayLink) {
         guard let r = ramp else { stopLink(); return }
         let now = CACurrentMediaTime()
-        let dt = min(0.1, max(0, now - lastTick))
+        let dt = SpinMotion.frameTime(now: now, last: lastTick)
         lastTick = now
         tickCount += 1
-        let p = min(1, (now - r.start) / r.duration)
-        let e = p * p * (3 - 2 * p)                       // smoothstep
-        let v = r.from + (r.to - r.from) * e
-        angle += 0.5 * (velocity + v) * dt
-        angle = angle.truncatingRemainder(dividingBy: 2 * .pi)
+        let p = SpinMotion.progress(elapsed: now - r.start, duration: r.duration)
+        let v = SpinMotion.velocity(from: r.from, to: r.to, progress: p)
+        angle = SpinMotion.step(angle: angle, velocity: velocity, next: v, dt: dt)
         velocity = v
         apply()
         if p >= 1 {
