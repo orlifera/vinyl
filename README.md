@@ -11,7 +11,7 @@ Native Swift on the Mac, with versions for Windows and Fire TV.
 
 [**Download**](https://github.com/orlifera/vinyl/releases/tag/latest) · [Using it](#using-it) · [Windows](docs/windows.md) · [Fire TV](firetv/README.md) · [Privacy](#privacy) · [Build it](#build-it)
 
-[![Tests](https://raw.githubusercontent.com/orlifera/vinyl/badges/tests.svg)](https://github.com/orlifera/vinyl/actions/workflows/tests.yml) [![Version](https://raw.githubusercontent.com/orlifera/vinyl/badges/version.svg)](https://github.com/orlifera/vinyl/releases/tag/latest)
+[![Tests](https://raw.githubusercontent.com/orlifera/vinyl/badges/tests.svg)](https://github.com/orlifera/vinyl/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/vinyl/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/vinyl/badges/version.svg)](https://github.com/orlifera/vinyl/releases/tag/latest)
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF) ![MIT license](https://img.shields.io/badge/license-MIT-3DA639)
 
@@ -129,7 +129,7 @@ You need Xcode 15 or later, or the Command Line Tools with Swift 5.9.
 
 | Folder | What is in it |
 |---|---|
-| `Sources` | The Mac app. See [how it works](docs/how-it-works.md), with the debug switches. |
+| `Sources` | The Mac app. Its logic is in `Sources/Core`, which the tests cover. See [how it works](docs/how-it-works.md), with the debug switches. |
 | `windows` | The Windows app, in C#. See [Vinyl for Windows](docs/windows.md#build-it-yourself). |
 | `firetv` | The TV app, in Java. See [Vinyl for Fire TV](firetv/README.md#build-and-install). |
 | `Assets` | Scene geometry and textures, shared by the Mac and Windows apps |
@@ -145,7 +145,9 @@ The old address, `vinyl-for-friends.netlify.app`, redirects there. Keep it: the 
 
 ## Tests
 
-GitHub runs the Swift tests on every push, and shows in each run how much of the Mac app they cover. Most of the app is drawing code, which that number leaves uncovered. For that part, GitHub draws the menu and the scenes with an invented song and compares them, pixel by pixel, with the pictures in `Tests/Screens`. After Hours may differ by a hair, 8 steps of 255, because graphics cards smooth the edges of its tilted sleeves differently. After a change you want, let GitHub draw the new ones, take them with `swift -O scripts/screens.swift accept`, look at them and commit them.
+GitHub runs the Swift tests on every push. Core coverage is the share of lines in `Sources/Core`, the Mac app's logic, that they run: how the record and the tonearm move, what the players say, lyrics, paintings, settings. Windows, drawing and calls to macOS are left out of that number. The run fails if it drops below 100%.
+
+For the drawing, GitHub draws the menu and the scenes with an invented song and compares them, pixel by pixel, with the pictures in `Tests/Screens`. After Hours may differ by a hair, 8 steps of 255, because graphics cards smooth the edges of its tilted sleeves differently. After a change you want, let GitHub draw the new ones, take them with `swift -O scripts/screens.swift accept`, look at them and commit them.
 
 ## License and credits
 

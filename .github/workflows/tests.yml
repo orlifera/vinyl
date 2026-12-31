@@ -21,7 +21,18 @@ jobs:
         run: |
           percent=$(python3 scripts/badges.py coverage "$(swift test --show-codecov-path)")
           echo "percent=$percent" >> "$GITHUB_OUTPUT"
-          echo "Coverage: $percent%" >> "$GITHUB_STEP_SUMMARY"
+          echo "Core coverage: $percent%" >> "$GITHUB_STEP_SUMMARY"
+  floor: # the tests have to keep running as much of the core as they do today
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Coverage has not dropped
+        env:
+          COVERAGE: ${{ needs.test.outputs.coverage }}
+          FLOOR: 100
+        run: |
+          echo "Core coverage is $COVERAGE%, and it may not go below $FLOOR%"
+          [ "$COVERAGE" -ge "$FLOOR" ]
   badges:
     needs: test
     if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.test.result == 'success' || needs.test.result == 'failure') }}

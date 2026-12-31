@@ -21,9 +21,11 @@
 
 ```
 Sources/
+  Core/           The logic, with no windows or drawing: motion of the record and tonearm, what the players say,
+                  lyrics, paintings, settings, scene.json model. Its own target (VinylCore); the tests cover all of it
   App/            VinylApp.swift: menu bar UI, app delegate
   Desktop/        Desktop windows, sleep/lock/occlusion handling
-  Scene/          SceneView, record/sleeve layers, scene.json model, drawn plates, asset loading
+  Scene/          SceneView, record/sleeve layers, drawn plates, asset loading
   Calibration/    "Edit scene geometry…" window
   NowPlaying/     Spotify + Music bridges, artwork cache, NowPlayingService
   Settings/       UserDefaults-backed settings, launch at login

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Draws the badges for the README and the landing page. GitHub Actions runs this after the tests.
 
-  badges.py coverage VINYL.json             prints the share of Sources that the Swift tests run
+  badges.py coverage VINYL.json             prints the share of Sources/Core that the Swift tests run
   badges.py draw FOLDER TESTS VERSION [N]   writes the three pictures and badges.json
 """
 import json, pathlib, sys
 
-LABEL = "coverage"
+LABEL = "core coverage"
 GREEN, AMBER, RED, BLUE = "#2e7d32", "#8a5a00", "#b3261e", "#1f5f99"
 
 
 def coverage(report):
     files = json.loads(pathlib.Path(report).read_text())["data"][0]["files"]
-    lines = [f["summary"]["lines"] for f in files if "/Sources/" in f["filename"]]
+    lines = [f["summary"]["lines"] for f in files if "/Sources/Core/" in f["filename"]]
     if not lines:
-        sys.exit("No coverage for Sources")
+        sys.exit("No coverage for Sources/Core")
     # Rounded down, so that 100 means all of it.
     return 100 * sum(l["covered"] for l in lines) // sum(l["count"] for l in lines)
 
