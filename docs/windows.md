@@ -5,7 +5,7 @@ scene.json files and textures (`Assets/` is shared), the same menu, and the same
 
 ## Install
 
-1. Get `Vinyl-win-x64.zip` (or `-arm64`) from [Releases](https://github.com/orlifera/vinyl/releases/tag/latest), unzip it anywhere you
+1. Get `Vinyl-win-x64.zip` (or `-arm64`) from [Releases](https://github.com/orlifera/vinyl/releases/latest), unzip it anywhere you
    like (for example `%LOCALAPPDATA%\Programs\Vinyl`) and run `Vinyl.exe`.
 2. The build isn't signed, so SmartScreen may warn: **More info → Run anyway**.
 3. Click the record icon in the notification area (you may have to drag it out of the `^`
