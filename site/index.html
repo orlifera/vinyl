@@ -53,7 +53,7 @@
   p + p { margin-top: 14px; }
   .wrap { max-width: 1160px; margin-inline: auto; padding-inline: 24px; }
   .soft { color: var(--soft); }
-  .small { font-size: 15px; }
+  .small { font-size: 16px; }
 
   /* The room. On short screens the top of the wall goes, so the download stays in view. */
   header { overflow: hidden; }
@@ -74,6 +74,7 @@
   .get { display: inline-block; background: var(--text); color: var(--edge); font-weight: 600; line-height: 1.3; text-decoration: none; padding: 14px 22px; border-radius: 6px; transition: background-color .2s; }
   .get:hover { background: #fff; }
   .get:active { transform: translateY(1px); }
+  .acts a:not(.get) { display: inline-flex; align-items: center; min-height: 44px; }
 
   .switches { display: grid; gap: 14px; justify-items: end; font-size: 16px; }
   .switches > div { display: flex; gap: 6px 18px; align-items: center; }
@@ -92,7 +93,7 @@
   .pair + .pair { margin-top: clamp(64px, 9vw, 128px); }
   figure { margin: 0; }
   figure img { border-radius: 4px; }
-  figcaption { margin-top: 10px; font-size: 15px; color: var(--soft); }
+  figcaption { margin-top: 10px; font-size: 16px; color: var(--soft); }
 
   .wall { background: var(--edge); transition: background-color .6s; }
   .hang { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 24px; }
@@ -106,7 +107,7 @@
 
   .install .pair { align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
   .os { display: flex; gap: 24px; margin-bottom: 20px; }
-  .os button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; min-height: 44px; cursor: pointer; color: var(--soft); }
+  .os button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; min-width: 44px; min-height: 44px; cursor: pointer; color: var(--soft); }
   .os button[aria-pressed=true] { color: var(--text); border-color: var(--text); }
   ol { margin: 0 0 24px; padding-left: 1.3em; }
   li { padding: 5px 0 5px 6px; }
@@ -124,8 +125,9 @@
   details p { padding: 0 0 22px; max-width: 42em; color: var(--soft); }
   .faq { margin-top: 36px; }
 
-  footer { background: var(--edge); padding: 32px 0 40px; font-size: 15px; transition: background-color .6s; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+  footer { background: var(--edge); padding: 32px 0 40px; font-size: 16px; transition: background-color .6s; }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; }
   footer span { flex: 1 1 24em; color: var(--soft); }
 
   @media (max-width: 900px) {
@@ -146,7 +148,7 @@
 <header>
   <div class="room" id="room">
     <img class="view" src="day-green.webp" srcset="day-green-1100.webp 1100w, day-green.webp 2200w" sizes="(max-width: 700px) 170vw, 100vw" width="2200" height="1238" fetchpriority="high" alt="A desk by a green wall in daylight. The album Saltwater stands next to a turntable, and its cover is also the record’s label.">
-    <img class="rest" src="day-green-rest.webp" alt="">
+    <img class="rest" src="day-green-rest.webp" width="704" height="396" alt="">
     <div class="label"><img id="label" src="label-day.webp" width="360" height="360" alt=""></div><i class="pin"></i>
   </div>
   <div class="wrap hero">
@@ -217,7 +219,7 @@
           <li>Go to <b>System Settings, Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</li>
           <li>When it asks to control Spotify or Music, click <b>Allow</b>. That’s how it sees what’s playing.</li>
         </ol>
-        <p class="soft small">To check the download, run <code>shasum -a 256 ~/Downloads/Vinyl.zip</code>. It should print <code>SHA_PLACEHOLDER</code></p>
+        <p class="soft small">To check the download, run <code>shasum <span style="white-space:nowrap">-a</span> 256 ~/Downloads/Vinyl.zip</code>. It should print <code>SHA_PLACEHOLDER</code></p>
       </div>
       <div data-os-panel="win" hidden>
         <ol>
