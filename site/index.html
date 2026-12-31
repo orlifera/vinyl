@@ -142,6 +142,8 @@
     dl { columns: 1; }
   }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; scroll-behavior: auto !important; } }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.badges a { display: block; line-height: 0; }
 </style>
 </head>
 <body>
@@ -155,7 +157,7 @@
     <h1>A turntable for your desktop</h1>
     <div>
       <p>Vinyl is a live wallpaper for Mac and Windows. Play an album in Spotify or Apple Music and its cover goes on the stand and on the record. The record turns until you pause.</p>
-      <div class="acts"><a class="get" data-for="mac" href="Vinyl.zip" download>Download for Mac</a><a data-for="win" href="Vinyl-win-x64.zip" download>Download for Windows</a></div>
+      <div class="acts"><a class="get" data-for="mac" href="Vinyl.zip" download>Download for Mac</a><a data-for="win" href="Vinyl-win-x64.zip" download>Download for Windows</a></div><p class="badges"><a href="https://github.com/orlifera/vinyl/actions/workflows/tests.yml"><img src="badges/tests.svg" alt="Tests, latest result" height="24"></a><a href="https://github.com/orlifera/vinyl/releases/tag/latest"><img src="badges/version.svg" alt="Version" height="24"></a></p>
       <p class="small soft">Free. For macOS 14 or later, and Windows 10 or 11. <a href="#install">How to install it</a></p>
     </div>
     <div class="switches">
